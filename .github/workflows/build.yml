@@ -30,7 +30,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libclang-dev patchelf xvfb xdotool imagemagick fonts-dejavu-core
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libclang-dev patchelf xvfb xdotool imagemagick dbus fonts-dejavu-core
       - run: npm ci
       - run: npx tsc -b
       - run: npx vitest run
@@ -66,7 +66,8 @@ jobs:
           cat /usr/share/applications/*kPDF*.desktop
           Xvfb :9 -screen 0 1400x940x24 & export DISPLAY=:9; sleep 2
           EXE=$(dpkg -L "$(dpkg-deb -f "$D" Package)" | grep '^/usr/bin/')
-          "$EXE" "$PWD/src-tauri/tests/files/13-invoice.pdf" & P=$!
+          # WebKit wants a session bus, as every desktop has.
+          dbus-run-session -- "$EXE" "$PWD/src-tauri/tests/files/13-invoice.pdf" & P=$!
           sleep 20
           import -window root window.png
           kill -0 $P
