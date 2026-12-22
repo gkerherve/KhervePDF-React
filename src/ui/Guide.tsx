@@ -18,6 +18,7 @@ const HOW: [string, string][] = [
   ['Reorder pages', 'Drag them in the Pages panel. Ctrl or Shift picks several, for Delete, Rotate and Extract.'],
   ['Compare two PDFs', 'Tools ▸ Compare: words taken out are red, new ones green, and the list at the left jumps to each change.'],
   ['Go back to an earlier version', 'Tools ▸ History: every save is kept. Look at a version, compare it with the document as it is now, or restore it. Undo takes a restore back.'],
+  ['Work with Claude', 'Tools ▸ Connect to Claude: press Connect next to your assistant and restart it. Then ask it to read, edit, mark up or fill in the PDF you have open.'],
   ['Search a scan', 'Edit ▸ Recognise Text reads scanned pages, so that their words can be found, selected and copied.'],
   ['Read in two columns', 'At the right of the status bar: one page across, two pages across, and No Page Breaks, which joins the pages into one continuous sheet.'],
   ['See only the document', 'The arrow at the right of the tabs hides the ribbon. View ▸ Reading View hides everything; Esc comes back.'],

@@ -16,7 +16,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.7.0", features = [] }
 
 [dependencies]
-serde_json = "1.0"
+serde_json = { version = "1.0", features = ["preserve_order"] }
 serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2.12.0", features = ["macos-private-api"] }
 tauri-plugin-dialog = "2"
@@ -28,6 +28,10 @@ mupdf = { version = "0.8.0", default-features = false, features = ["js", "xps", 
 # Compares the words of two documents (Apache-2.0).
 similar = "2"
 # Reads the versions KhervePDF kept in git (never writes to a repository).
+# The assistant connection: a random word, pictures as text, Codex's settings.
+getrandom = "0.3"
+base64 = "0.23"
+toml_edit = "0.25"
 git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

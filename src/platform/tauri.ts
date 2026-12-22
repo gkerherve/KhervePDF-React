@@ -14,7 +14,7 @@ async function viaBridge<T>(cmd: string, args: Record<string, unknown> = {}): Pr
   return (cmd === 'pdf_render' ? r.arrayBuffer() : r.json()) as Promise<T>
 }
 
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (bridge) return viaBridge<T>(cmd, args)
   if (!isTauri) throw new Error('kPDF opens PDFs in its desktop app; this browser preview only shows the window.')
   const { invoke } = await import('@tauri-apps/api/core')
@@ -95,6 +95,11 @@ export async function pickSave(suggested: string, ext = 'pdf'): Promise<string |
 
 export async function fileInfo(path: string): Promise<{ exists: boolean, modified: number | null }> {
   return isTauri || bridge ? invoke('file_info', { path }) : { exists: false, modified: null }
+}
+export async function homePath(path: string): Promise<string> {
+  if (!/^~(?=[\\/]|$)/.test(path)) return path
+  const { homeDir } = await import('@tauri-apps/api/path')
+  return (await homeDir()).replace(/[\\/]$/, '') + path.slice(1)
 }
 export const launchFiles = (): Promise<string[]> => (isTauri || bridge ? invoke<string[]>('launch_files').catch(() => []) : Promise.resolve([]))
 // The recent files of the Python KhervePDF, which kPDF takes over from.

@@ -9,7 +9,7 @@ import { currentTab, getState, NO_FIND, patchTab, setSettings, setState, tabName
 
 export const say = (e: unknown) => toast(e instanceof Error ? e.message : String(e), 8000)
 
-function applyInfo(info: DocInfo): void {
+export function applyInfo(info: DocInfo): void {
   const t = getState().tabs.find(t => t.info.id === info.id)
   if (!t) return
   const last = info.pages.length - 1
@@ -22,10 +22,12 @@ function applyInfo(info: DocInfo): void {
 let chain: Promise<unknown> = Promise.resolve()
 export function change(op: string, args: Record<string, unknown> = {}, tab: Tab | null = currentTab()): Promise<boolean> {
   if (!tab) return Promise.resolve(false)
-  const run = chain.then(async () => {
-    try { applyInfo(await pdf(op, { doc: tab.info.id, ...args })); return true } catch (e) { say(e); return false }
-  })
-  chain = run
+  return attempt(op, args, tab).then(() => true, e => { say(e); return false })
+}
+// The same, for who wants to know what went wrong.
+export function attempt(op: string, args: Record<string, unknown>, tab: Tab): Promise<void> {
+  const run = chain.then(async () => applyInfo(await pdf(op, { doc: tab.info.id, ...args })))
+  chain = run.catch(() => {})
   return run
 }
 export const settled = () => chain
@@ -36,7 +38,7 @@ export async function busy<T>(what: string, f: () => Promise<T>): Promise<T | nu
   try { return await f() } catch (e) { say(e); return null } finally { setState({ busy: '' }) }
 }
 
-function addTab(info: DocInfo): void {
+export function addTab(info: DocInfo): void {
   const s = getState()
   const place = info.path ? s.settings.places[info.path] : undefined
   const tab: Tab = {

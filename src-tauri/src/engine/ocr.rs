@@ -31,7 +31,11 @@ impl Doc {
     pub fn scan(&self, n: usize) -> Res<Vec<u8>> {
         let page = self.page(n)?;
         let b = page.bounds().map_err(e)?;
-        let s = (300.0 / 72.0_f32).min(6000.0 / b.width().max(b.height()).max(1.0));
+        self.png(n, (300.0 / 72.0_f32).min(6000.0 / b.width().max(b.height()).max(1.0)))
+    }
+
+    pub fn png(&self, n: usize, s: f32) -> Res<Vec<u8>> {
+        let page = self.page(n)?;
         let px = page.to_pixmap(&Matrix::new_scale(s, s), &Colorspace::device_rgb(), false, true).map_err(e)?;
         let mut out = Vec::new();
         px.write_to(&mut out, ImageFormat::PNG).map_err(e)?;
@@ -89,17 +93,55 @@ pub fn read(png: &[u8]) -> Res<Vec<Seen>> {
     // quick reader, which does not share the trouble.
     static STUCK: AtomicBool = AtomicBool::new(false);
     if !STUCK.load(Ordering::Relaxed) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let copy = png.to_vec();
-        std::thread::spawn(move || {
-            let _ = tx.send(vision::read(&copy, false));
-        });
-        if let Ok(Ok(words)) = rx.recv_timeout(std::time::Duration::from_secs(15)) {
+        if let Ok(words) = apart(png, false) {
             return Ok(words);
         }
         STUCK.store(true, Ordering::Relaxed);
     }
-    tesseract(png).or_else(|_| vision::read(png, true))
+    tesseract(png).or_else(|_| apart(png, true))
+}
+
+/// The Mac's reader in a process of its own (`kPDF --read-page`), ended
+/// when it takes too long: whatever happens in it, the documents are safe.
+/// Outside the app (tests) it runs here.
+#[cfg(target_os = "macos")]
+fn apart(png: &[u8], quick: bool) -> Res<Vec<Seen>> {
+    use std::process::{Command, Stdio};
+    let Some(app) = APP.get() else { return vision::read(png, quick) };
+    let mut c = Command::new(app);
+    c.arg(READ_PAGE).args(quick.then_some("quick")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = c.spawn().map_err(e)?;
+    let (mut to, mut from) = (child.stdin.take().ok_or("no stdin")?, child.stdout.take().ok_or("no stdout")?);
+    let png = png.to_vec();
+    std::thread::spawn(move || std::io::Write::write_all(&mut to, &png));
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut out = String::new();
+        let _ = std::io::Read::read_to_string(&mut from, &mut out);
+        let _ = tx.send(out);
+    });
+    let out = rx.recv_timeout(std::time::Duration::from_secs(15));
+    let _ = child.kill();
+    let _ = child.wait();
+    serde_json::from_str(&out.map_err(|_| "The Mac's text reader does not answer.")?).map_err(|_| "The Mac's text reader could not read this page.".into())
+}
+
+pub const READ_PAGE: &str = "--read-page";
+/// The program that knows `--read-page`; set by the app.
+pub static APP: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// `kPDF --read-page [quick]`: a PNG on stdin, its words as JSON on stdout.
+#[cfg(target_os = "macos")]
+pub fn read_page_main() -> i32 {
+    let mut png = Vec::new();
+    let got = std::io::Read::read_to_end(&mut std::io::stdin(), &mut png).map_err(e);
+    match got.and_then(|_| vision::read(&png, std::env::args().any(|a| a == "quick"))).and_then(|w| serde_json::to_string(&w).map_err(e)) {
+        Ok(t) => {
+            println!("{t}");
+            0
+        }
+        Err(_) => 1,
+    }
 }
 #[cfg(not(target_os = "macos"))]
 pub fn read(png: &[u8]) -> Res<Vec<Seen>> {

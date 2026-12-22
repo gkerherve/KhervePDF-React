@@ -8,6 +8,7 @@ import { AboutText } from '../ui/About.tsx'
 import { baseName, openUrl, pdf, pickFolder, pickOpen, pickSave, type Field, type Meta, type OutlineItem, type Rgb } from '../platform/tauri.ts'
 import { busy, change, clearRecent, closeTab, newDoc, openDialog, openFile, redacted, saveTab, settled, stem } from './file.ts'
 import { startCompare } from './compare.ts'
+import { showConnect } from '../mcp/Connect.tsx'
 import { openHistory } from './history.ts'
 import { recognise } from './ocr.ts'
 import { printTab } from './print.ts'
@@ -222,6 +223,7 @@ const HANDLERS: Record<string, Handler> = {
 
 const side = (s: 'pages' | 'outline' | 'comments') => setSettings({ side: getState().settings.side === s ? null : s })
 const APP: Record<string, () => unknown> = {
+  connect: () => showConnect(),
   new: newDoc, open: openDialog, clear_recent: clearRecent, signature_new: newSignature,
   theme_light: () => setSettings({ theme: 'light' }), theme_dark: () => setSettings({ theme: 'dark' }),
   ribbon_fold: () => setSettings({ ribbon: getState().settings.ribbon === 'full' ? 'tabs' : 'full' }),

@@ -68,6 +68,8 @@ pub enum Op {
     ExportPng { doc: u32, pages: Vec<usize>, dpi: f32, dir: String, stem: String },
     ExportText { doc: u32, path: String },
     ImageSize { path: String },
+    /// A page as a PNG in base64, for an assistant.
+    PagePng { doc: u32, page: usize, scale: f32 },
     /// Two documents, word by word.
     Compare { doc: u32, other: u32 },
     /// Reads a scanned page; AddSeen puts what was read on the pages.
@@ -198,6 +200,10 @@ pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
         Op::AddSeen { doc, pages } => change!(doc, "Recognise text", |d| d.add_seen(&pages, &fonts)),
         Op::RestoreVersion { doc, from } => v(g.restore(doc, from)?),
         Op::Compare { .. } | Op::Recognize { .. } | Op::Versions { .. } | Op::OpenVersion { .. } | Op::ForgetVersions { .. } => Err("Ask `pdf` for this.".into()),
+        Op::PagePng { doc, page, scale } => {
+            use base64::Engine;
+            v(base64::engine::general_purpose::STANDARD.encode(g.doc(doc)?.png(page, scale)?))
+        }
         Op::ImageSize { path } => {
             let bytes = std::fs::read(&path).map_err(|x| format!("Could not open {path}: {x}"))?;
             let i = mupdf::Image::from_bytes(&bytes).map_err(|_| "kPDF cannot read that picture.")?;

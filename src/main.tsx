@@ -12,6 +12,7 @@ import { currentTab, getState, tabName, useStore } from './app/store.ts'
 import { takeOldRecent } from './app/recent.ts'
 import { checkUpdate } from './app/update.ts'
 import { isTauri, launchFiles, setWindowTitle } from './platform/tauri.ts'
+import { serveAssistants } from './mcp/service.ts'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 import { Splash, SPLASH_HASH, splashStep } from './ui/Splash.tsx'
 import { useEffect } from 'react'
@@ -46,6 +47,7 @@ if (location.hash === SPLASH_HASH) {
       await getCurrentWebview().onDragDropEvent(async e => { if (e.payload.type === 'drop') for (const p of e.payload.paths) await openFile(p) })
       const win = getCurrentWindow()
       await win.onCloseRequested(async e => { if (!(await mayQuit())) e.preventDefault() })
+      serveAssistants().catch(e => console.error('assistants:', e))
       void splashStep('Opening your PDF')
       // A big PDF, or one that asks for its password, is not waited for.
       await Promise.race([openAsked(), new Promise(r => setTimeout(r, 2500))])

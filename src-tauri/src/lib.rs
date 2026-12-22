@@ -6,6 +6,8 @@
 
 pub mod commands;
 pub mod engine;
+mod mcp;
+pub mod mcp_server;
 pub mod oldapp;
 #[cfg(target_os = "macos")]
 mod quit;
@@ -22,6 +24,10 @@ pub fn run() {
         .setup(|app| {
             let fonts = app.path().resource_dir()?.join("resources").join("fonts");
             engine::start(fonts);
+            #[cfg(target_os = "macos")]
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = engine::ocr::APP.set(exe);
+            }
             versions::start(app.path().app_data_dir()?.join("versions"));
             #[cfg(target_os = "macos")]
             quit::install(app.handle());
@@ -38,6 +44,11 @@ pub fn run() {
             commands::launch_files,
             commands::file_info,
             oldapp::old_recent,
+            mcp::mcp_ready,
+            mcp::mcp_respond,
+            mcp::mcp_status,
+            mcp::mcp_set,
+            mcp::mcp_connect,
             commands::write_text,
             commands::print_window,
             windowdrag::start_window_drag,
@@ -45,6 +56,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while starting kPDF");
     app.run(|_app, _event| {
+        if let tauri::RunEvent::Exit = _event {
+            mcp::stop();
+        }
         // Finder hands files over as an event, at start and while running.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = _event {
