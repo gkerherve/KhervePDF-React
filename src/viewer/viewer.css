@@ -115,3 +115,30 @@
   html, body { height: auto; overflow: visible; background: #fff; } #root { display: none; } #print { display: block; }
   #print img { display: block; width: 100%; height: 100vh; object-fit: contain; break-after: page; break-inside: avoid; } #print img:last-child { break-after: auto; }
 }
+
+/* ----- two PDFs compared ----- */
+.cmp { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--surface); color: var(--text); outline: none; }
+.cmp header { display: flex; align-items: center; gap: 16px; padding: 9px 14px 9px 92px; border-bottom: 1px solid var(--border); background: var(--chrome); font-size: 13px; }
+.cmp header > span { flex: 1; display: flex; gap: 14px; color: var(--text-muted); } .cmp header i { font-style: normal; } .cmp header em { font-style: normal; min-width: 64px; text-align: center; }
+.cmp header i::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: #e53935; } .cmp header i.added::before { background: #43a047; }
+.cmp header div { display: flex; align-items: center; gap: 6px; }
+.cmp header button { height: 26px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--base); color: var(--text); font: inherit; } .cmp header button:hover { background: var(--hover-blue); }
+.cmp header button.primary { border-color: transparent; background: var(--kpdf-accent); color: #fff; }
+.cmp-body { flex: 1; display: flex; min-height: 0; }
+.cmp ol { flex: none; width: 230px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-right: 1px solid var(--border); }
+.cmp li button { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 8px 12px; border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.cmp li button:hover { background: var(--hover-blue); } .cmp li button.on { background: var(--pressed-blue); } .cmp li small { color: var(--text-muted); }
+.cmp del { color: #c62828; } .cmp ins { color: #2e7d32; text-decoration: none; } [data-theme='dark'] .cmp del { color: #ff8a80; } [data-theme='dark'] .cmp ins { color: #81c784; }
+.cmp-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; } .cmp-pane + .cmp-pane { border-left: 1px solid var(--border); }
+.cmp-pane h3 { margin: 0; padding: 7px 12px; overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-desk { flex: 1; overflow-y: scroll; overflow-x: hidden; padding: 12px 0 0; background: var(--desk); outline: none; } .cmp-desk .page { margin: 0 auto; }
+.cmp-mark { position: absolute; border-radius: 2px; background: rgba(229, 57, 53, .3); } .cmp-mark.added { background: rgba(67, 160, 71, .32); }
+.cmp-mark.now { outline: 2px solid #e53935; } .cmp-mark.added.now { outline-color: #2e7d32; }
+.sb-stop { height: 19px; padding: 0 9px; border: 1px solid var(--border); border-radius: 3px; background: var(--base); color: var(--text); font: inherit; }
+
+/* The starting image comes up softly, and its bar glides. */
+@keyframes splash-in { from { opacity: 0; transform: scale(.985); } }
+@keyframes splash-glint { from { transform: translateX(-60px); } to { transform: translateX(320px); } }
+.splash { animation: splash-in .22s ease-out; transform-origin: center; }
+.splash-bar { transition: width .45s ease-out; } .splash-glint { animation: splash-glint 1.1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .splash, .splash-glint { animation: none; } .splash-bar { transition: none; } }

@@ -7,10 +7,12 @@
 //! corner of the page as it is shown (rotation and crop applied).
 
 pub mod annots;
+pub mod compare;
 mod copy;
 pub mod edit;
 pub mod fonts;
 pub mod forms;
+pub mod ocr;
 pub mod pages;
 pub mod text;
 
@@ -387,6 +389,10 @@ impl Engine {
         let mut out = Vec::new();
         pdf.write_to(&mut out).map_err(e)?;
         self.add(Doc::new(open_bytes(&out, "")?, None, String::new()))
+    }
+
+    pub fn any_dirty(&self) -> bool {
+        self.docs.values().any(Doc::dirty)
     }
 
     pub fn close(&mut self, id: u32) {

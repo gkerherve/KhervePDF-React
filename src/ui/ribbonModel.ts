@@ -116,8 +116,8 @@ const cmds: Command[] = [
   { id: 'slideshow', text: 'Slideshow', icon: 'slideshow', shortcut: 'F5', tooltip: 'One page at a time on the full screen' },
   { id: 'read_aloud', text: 'Read Aloud', icon: 'read_aloud', checkable: true, tooltip: 'Read the selection, or this page and on' },
 
-  { id: 'compare', text: 'Compare…', icon: 'compare', later: LATER },
-  { id: 'ocr', text: 'Recognise Text', icon: 'ocr', later: LATER },
+  { id: 'compare', text: 'Compare…', icon: 'compare', tooltip: 'The words that changed between two PDFs' },
+  { id: 'ocr', text: 'Recognise Text', icon: 'ocr', tooltip: 'Makes scanned pages searchable: reads their words' },
   { id: 'git', text: 'History', icon: 'history', later: LATER },
   { id: 'ai', text: 'AI Assistant', icon: 'ai', later: LATER },
   { id: 'digital_sign', text: 'Digital Signature', icon: 'certificate', later: LATER },

@@ -7,6 +7,8 @@ import { showGuide } from '../ui/Guide.tsx'
 import { AboutText } from '../ui/About.tsx'
 import { baseName, openUrl, pdf, pickFolder, pickOpen, pickSave, type Field, type Meta, type OutlineItem, type Rgb } from '../platform/tauri.ts'
 import { busy, change, clearRecent, closeTab, newDoc, openDialog, openFile, saveTab, settled, stem } from './file.ts'
+import { startCompare } from './compare.ts'
+import { recognise } from './ocr.ts'
 import { printTab } from './print.ts'
 import { toggleReadAloud, isReading } from './speech.ts'
 import { currentTab, getState, NO_FIND, patchTab, setSettings, setState, styleOf, toast, type Settings, type Tab, type Tool } from './store.ts'
@@ -212,6 +214,7 @@ const HANDLERS: Record<string, Handler> = {
   fit_width: t => patchTab(t.info.id, { fit: 'width' }), fit_page: t => patchTab(t.info.id, { fit: 'page' }),
   two_pages: () => setSettings({ layout: getState().settings.layout === 'double' ? 'single' : 'double' }),
   seamless: () => setSettings({ seamless: !getState().settings.seamless }),
+  compare: t => startCompare(t), ocr: t => recognise(t),
   slideshow: () => startSlideshow(),
   read_aloud: t => toggleReadAloud(t),
 }

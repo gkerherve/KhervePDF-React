@@ -52,20 +52,27 @@ function addRecent(path: string): void {
 }
 export const clearRecent = () => setSettings({ recent: [] })
 
-export async function openFile(path: string): Promise<void> {
-  const at = getState().tabs.findIndex(t => t.info.path === path)
-  if (at >= 0) { setState({ current: at, find: NO_FIND }); return }
-  await busy(`Opening ${baseName(path)}…`, async () => {
+// Opens a file in the engine, asking for its password if it has one; null
+// when that was given up.
+export async function openDoc(path: string): Promise<DocInfo | null> {
+  return busy(`Opening ${baseName(path)}…`, async () => {
     let password = ''
     for (;;) {
-      try { addTab(await pdf('open', { path, password })); return } catch (e) {
-        if (String(e) !== 'PASSWORD') throw e
+      try { return await pdf('open', { path, password }) } catch (e) {
+        if (String(e instanceof Error ? e.message : e) !== 'PASSWORD') throw e
         const p = await askText(password ? 'That password is not right' : 'Password needed', `The password of ${baseName(path)}`, '', 'password')
-        if (p === null) return
+        if (p === null) return null
         password = p
       }
     }
   })
+}
+
+export async function openFile(path: string): Promise<void> {
+  const at = getState().tabs.findIndex(t => t.info.path === path)
+  if (at >= 0) { setState({ current: at, find: NO_FIND }); return }
+  const info = await openDoc(path)
+  if (info) addTab(info)
 }
 
 export async function openDialog(): Promise<void> {

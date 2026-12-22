@@ -276,3 +276,86 @@ fn copied_pages_keep_what_is_on_them() {
     let d = g.doc(art).unwrap();
     assert_eq!((name(d, 1).value.as_str(), d.annots(1).unwrap().len()), ("Bea", 1));
 }
+
+#[test]
+fn comparing_finds_the_changed_words() {
+    use khervepdf_lib::engine::compare::compare;
+    let mut g = engine();
+    let a = open(&mut g, "07-academic-article.pdf");
+    let same = g.doc(a).unwrap().words().unwrap();
+    assert!(compare(&same, &same).changes.is_empty());
+    let mut other = same.clone();
+    other[10].text = "different".into();
+    other.remove(40);
+    let c = compare(&same, &other);
+    assert_eq!((c.changes.len(), c.removed_words, c.added_words), (2, 2, 1));
+    assert_eq!((c.changes[0].before.as_str(), c.changes[0].after.as_str()), (same[10].text.as_str(), "different"));
+    assert_eq!(c.removed[1].rect, same[40].rect);
+}
+
+#[test]
+fn a_scanned_page_becomes_searchable() {
+    use khervepdf_lib::engine::ocr::{SeenPage, read};
+    let mut g = engine();
+    let src = open(&mut g, "07-academic-article.pdf");
+    let png = g.doc(src).unwrap().scan(0).unwrap();
+    // A page that is only the picture of another.
+    let scan = g.blank(595.0, 842.0).unwrap().id;
+    let fonts = g.fonts.clone();
+    let d = g.doc(scan).unwrap();
+    d.insert_image(0, &png, [0.0, 0.0, 595.0, 842.0]).unwrap();
+    assert!(d.text(0).unwrap().is_empty());
+    let before = d.render(0, 1.0).unwrap();
+    let png_size = { d.save(&tmp("scan.pdf"), &SaveOptions::default()).unwrap(); std::fs::metadata(tmp("scan.pdf")).unwrap().len() };
+    // Where the machine has no reader there is nothing to check.
+    let Ok(words) = read(&d.scan(0).unwrap()) else { return };
+    d.add_seen(&[SeenPage { page: 0, words }], &fonts).unwrap();
+    assert_eq!(before.2, d.render(0, 1.0).unwrap().2, "the page looks the same");
+    let id = again(&mut g, scan, "ocr.pdf");
+    let fonts_added = std::fs::metadata(tmp("ocr.pdf")).unwrap().len() - png_size;
+    assert!(fonts_added < 3_000_000, "{fonts_added} bytes for the words");
+    let want = g.doc(src).unwrap().search(0, "Introduction").unwrap()[0];
+    let got = g.doc(id).unwrap().search(0, "Introduction").unwrap();
+    assert!(!got.is_empty(), "{:?}", g.doc(id).unwrap().plain_text(0));
+    let (sx, sy) = { let p = &g.info(src).unwrap().pages[0]; (595.0 / p.w, 842.0 / p.h) };
+    assert!((got[0][0] - want[0] * sx).abs() < 6.0 && (got[0][1] - want[1] * sy).abs() < 8.0, "{got:?} {want:?}");
+    assert!(!g.doc(id).unwrap().search(0, "damped pendulum").unwrap().is_empty(), "words keep their spaces");
+}
+
+#[test]
+fn tesseract_reads_too_where_it_is_installed() {
+    let mut g = engine();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let png = g.doc(id).unwrap().scan(0).unwrap();
+    let Ok(words) = khervepdf_lib::engine::ocr::tesseract(&png) else { return };
+    assert!(words.iter().any(|w| w.text == "Introduction"));
+    assert!(words.iter().all(|w| w.rect.iter().all(|v| (0.0..=1.0).contains(v))));
+}
+
+#[test]
+fn an_edited_word_is_one_change() {
+    use khervepdf_lib::engine::compare::compare;
+    let mut g = engine();
+    let a = open(&mut g, "07-academic-article.pdf");
+    let b = open(&mut g, "07-academic-article.pdf");
+    let fonts = g.fonts.clone();
+    let hit = g.doc(b).unwrap().search(0, "lightly").unwrap()[0];
+    let d = g.doc(b).unwrap();
+    let block = d.text_block_at(0, (hit[0] + hit[2]) / 2.0, (hit[1] + hit[3]) / 2.0).unwrap().unwrap();
+    let text = block.lines.join(" ").replace("lightly", "heavily");
+    d.replace_block(0, block.block, &text, &Restyle::default(), &fonts).unwrap();
+    let (wa, wb) = (g.doc(a).unwrap().words().unwrap(), g.doc(b).unwrap().words().unwrap());
+    let c = compare(&wa, &wb);
+    assert_eq!(c.changes.len(), 1, "{:?}", c.changes);
+    assert_eq!((c.changes[0].before.as_str(), c.changes[0].after.as_str()), ("lightly", "heavily"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_quick_mac_reader_works_alone() {
+    let mut g = engine();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let png = g.doc(id).unwrap().scan(0).unwrap();
+    let words = khervepdf_lib::engine::ocr::vision::read(&png, true).unwrap();
+    assert!(words.iter().any(|w| w.text.contains("Introduction")), "{words:?}");
+}

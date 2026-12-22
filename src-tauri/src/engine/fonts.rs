@@ -6,6 +6,9 @@
 
 use super::{Res, e};
 use mupdf::Font;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 use std::path::{Path, PathBuf};
 
 /// Family, folder, then regular / bold / italic / bold italic.
@@ -73,11 +76,18 @@ pub struct Face {
 }
 
 impl Face {
-    fn load(path: &Path) -> Res<Face> {
+    /// Read once, then kept: a page of text asks for the same few again and again.
+    fn load(path: &Path) -> Res<Rc<Face>> {
+        thread_local!(static KEPT: RefCell<HashMap<PathBuf, Rc<Face>>> = RefCell::default());
+        if let Some(f) = KEPT.with_borrow(|k| k.get(path).cloned()) {
+            return Ok(f);
+        }
         let data = std::fs::read(path).map_err(|x| format!("The font {} is missing: {x}", path.display()))?;
         let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("font").replace(' ', "");
         let font = Font::from_bytes(&name, &data).map_err(e)?;
-        Ok(Face { name, data, font })
+        let face = Rc::new(Face { name, data, font });
+        KEPT.with_borrow_mut(|k| k.insert(path.into(), face.clone()));
+        Ok(face)
     }
 
     fn glyph(&self, c: char) -> i32 {
@@ -87,8 +97,15 @@ impl Face {
 
 /// A run's glyphs with the face each comes from and its advance (per em).
 pub struct Shaped {
-    pub faces: Vec<Face>,
+    pub faces: Vec<Rc<Face>>,
     pub glyphs: Vec<(usize, i32, f32, char)>,
+}
+
+/// How many of the letters the family has itself, without a stand-in.
+pub fn covered(dir: &Path, family: &str, text: &str) -> Res<(usize, usize)> {
+    let f = Face::load(&file(dir, family, false, false))?;
+    let all = text.chars().filter(|c| !c.is_whitespace());
+    Ok((all.clone().filter(|&c| f.glyph(c) > 0).count(), all.count()))
 }
 
 pub fn shape(dir: &Path, family: &str, bold: bool, italic: bool, text: &str) -> Res<Shaped> {

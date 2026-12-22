@@ -34,6 +34,10 @@ pub struct TextRun {
     pub italic: bool,
     /// Added to every space (justified lines), in points.
     pub space: f32,
+    /// Selectable but not drawn (recognised text).
+    pub hidden: bool,
+    /// Widens the letters to fill a given length.
+    pub stretch: f32,
 }
 
 impl Default for TextRun {
@@ -41,6 +45,7 @@ impl Default for TextRun {
         TextRun {
             text: String::new(), x: 0.0, y: 0.0, size: 12.0, color: [0.0; 3], opacity: 1.0, angle: 0.0,
             family: "Sans".into(), bold: false, italic: false, space: 0.0,
+            hidden: false, stretch: 1.0,
         }
     }
 }
@@ -234,6 +239,10 @@ impl Doc {
             }
             let (s, c) = r.angle.to_radians().sin_cos();
             out.push_str(&format!("BT\n{:.4} {:.4} {:.4} rg\n", r.color[0], r.color[1], r.color[2]));
+            if r.hidden {
+                out.push_str("3 Tr\n");
+            }
+            let w = r.stretch;
             let mut x = 0.0;
             let mut k = 0;
             while k < shaped.glyphs.len() {
@@ -251,7 +260,7 @@ impl Doc {
                         break;
                     }
                 }
-                let m = mul([c, -s, -s, -c, r.x + start * c, r.y - start * s], &inv);
+                let m = mul([c * w, -s * w, -s, -c, r.x + start * c * w, r.y - start * s * w], &inv);
                 out.push_str(&format!("{} {:.3} Tf\n{} Tm\n<{hex}> Tj\n", names[face], r.size, nums(m)));
             }
             out.push_str("ET\nQ\n");

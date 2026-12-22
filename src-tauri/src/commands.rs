@@ -6,6 +6,7 @@
 
 use crate::engine::annots::{NewAnnot, Patch, Style};
 use crate::engine::edit::Restyle;
+use crate::engine::ocr::SeenPage;
 use crate::engine::pages::Mark;
 use crate::engine::{Meta, OutlineItem, Res, SaveOptions, e, run};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,11 @@ pub enum Op {
     ExportPng { doc: u32, pages: Vec<usize>, dpi: f32, dir: String, stem: String },
     ExportText { doc: u32, path: String },
     ImageSize { path: String },
+    /// Two documents, word by word.
+    Compare { doc: u32, other: u32 },
+    /// Reads a scanned page; AddSeen puts what was read on the pages.
+    Recognize { doc: u32, page: usize },
+    AddSeen { doc: u32, pages: Vec<SeenPage> },
 }
 
 fn v<T: Serialize>(x: T) -> Res<Value> {
@@ -74,7 +80,20 @@ fn v<T: Serialize>(x: T) -> Res<Value> {
 
 #[tauri::command(async)]
 pub fn pdf(op: Op) -> Res<Value> {
-    run(move |g| handle(g, op))
+    // The slow part of these is not for the engine's thread: the pages
+    // must still be drawn meanwhile.
+    match op {
+        Op::Compare { doc, other } => {
+            let a = run(move |g| g.doc(doc)?.words())?;
+            let b = run(move |g| g.doc(other)?.words())?;
+            v(crate::engine::compare::compare(&a, &b))
+        }
+        Op::Recognize { doc, page } => {
+            let png = run(move |g| g.doc(doc)?.scan(page))?;
+            v(crate::engine::ocr::read(&png)?)
+        }
+        op => run(move |g| handle(g, op)),
+    }
 }
 
 pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
@@ -155,6 +174,8 @@ pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
             }
             v(crate::engine::write_atomic(std::path::Path::new(&path), out.as_bytes())?)
         }
+        Op::AddSeen { doc, pages } => change!(doc, "Recognise text", |d| d.add_seen(&pages, &fonts)),
+        Op::Compare { .. } | Op::Recognize { .. } => Err("Ask `pdf` for this.".into()),
         Op::ImageSize { path } => {
             let bytes = std::fs::read(&path).map_err(|x| format!("Could not open {path}: {x}"))?;
             let i = mupdf::Image::from_bytes(&bytes).map_err(|_| "kPDF cannot read that picture.")?;

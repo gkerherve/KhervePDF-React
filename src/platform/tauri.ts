@@ -44,6 +44,12 @@ export interface EditBlock {
   block: number, rect: Rect, lines: string[], family: string, font: string, size: number, color: Rgb, bold: boolean,
   italic: boolean, pitch: number,
 }
+// Two documents compared: `change` says which change a spot belongs to.
+export interface Spot { page: number, rect: Rect, change: number }
+export interface Compared {
+  removed: Spot[], added: Spot[], changes: { a: [number, number], b: [number, number], before: string, after: string }[],
+  removed_words: number, added_words: number, no_text: boolean,
+}
 export interface Meta {
   title: string, author: string, subject: string, keywords: string, creator?: string, producer?: string, format?: string,
   encryption?: string, created?: string, modified?: string,

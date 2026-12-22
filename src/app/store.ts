@@ -4,7 +4,7 @@
 // What the window shows: the open PDFs (a tab each), the tool in hand and
 // the settings, which are kept between sessions.
 import { useSyncExternalStore } from 'react'
-import type { Annot, DocInfo, OutlineItem, Rect, Rgb } from '../platform/tauri.ts'
+import type { Annot, Compared, DocInfo, OutlineItem, Rect, Rgb } from '../platform/tauri.ts'
 import { baseName } from '../platform/tauri.ts'
 
 export type Tool = 'select' | 'hand' | 'object' | 'edit_text' | 'move_text' | 'picture' | 'highlight' | 'underline' | 'strikeout'
@@ -50,6 +50,9 @@ export interface Settings {
 
 export interface Find { open: boolean, text: string, hits: { page: number, rect: Rect }[], at: number, busy: boolean }
 
+// Two PDFs being compared; `close` is the one opened only for that.
+export interface Comparison { a: DocInfo, b: DocInfo, nameA: string, nameB: string, found: Compared, close: number | null }
+
 export interface State {
   tabs: Tab[]
   current: number
@@ -61,6 +64,9 @@ export interface State {
   reading: boolean
   find: Find
   busy: string
+  // Ends what `busy` tells of, when that can be stopped.
+  stop: (() => void) | null
+  compare: Comparison | null
   toast: string
   update: { tag: string, url: string } | null
   settings: Settings
@@ -86,7 +92,7 @@ function load(): Settings {
 
 export const NO_FIND: Find = { open: false, text: '', hits: [], at: -1, busy: false }
 let state: State = {
-  tabs: [], current: -1, tool: 'select', payload: '', pickedAnnot: null, reading: false, find: NO_FIND, busy: '', toast: '', update: null, settings: load(),
+  tabs: [], current: -1, tool: 'select', payload: '', pickedAnnot: null, reading: false, find: NO_FIND, busy: '', stop: null, compare: null, toast: '', update: null, settings: load(),
 }
 const listeners = new Set<() => void>()
 

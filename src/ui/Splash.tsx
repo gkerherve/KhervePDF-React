@@ -42,10 +42,11 @@ export function Splash() {
   const font = "-apple-system, 'Segoe UI', system-ui, sans-serif"
   const bar = 260
   return (
-    <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{ display: 'block' }}
+    <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className='splash' style={{ display: 'block' }}
       role='img' aria-label={`${SHORT_NAME} ${VERSION} is starting`}>
       <defs>
         <clipPath id='splash-clip'><rect width={WIDTH} height={HEIGHT} rx={14} /></clipPath>
+        <clipPath id='splash-track'><rect x={20} y={PICTURE_H + 28} width={bar} height={4} rx={2} /></clipPath>
       </defs>
       <g clipPath='url(#splash-clip)'>
         <image href='splash.png' x={0} y={0} width={WIDTH} height={PICTURE_H} preserveAspectRatio='xMidYMid slice' />
@@ -53,7 +54,8 @@ export function Splash() {
         <text x={20} y={PICTURE_H + 14} dominantBaseline='central' fontFamily={font} fontSize='12px'
           fill='rgba(255,255,255,0.84)'>{step}{step === 'Ready' ? '' : '…'}</text>
         <rect x={20} y={PICTURE_H + 28} width={bar} height={4} rx={2} fill='rgba(255,255,255,0.14)' />
-        {fraction > 0 && <rect x={20} y={PICTURE_H + 28} width={bar * fraction} height={4} rx={2} fill={RED} />}
+        <rect className='splash-bar' x={20} y={PICTURE_H + 28} height={4} rx={2} fill={RED} style={{ width: bar * Math.max(0.06, fraction) }} />
+        <g clipPath='url(#splash-track)'><rect className='splash-glint' x={20} y={PICTURE_H + 28} width={44} height={4} rx={2} fill='rgba(255,255,255,0.35)' /></g>
         <text x={WIDTH - 20} y={PICTURE_H + 14} textAnchor='end' dominantBaseline='central' fontFamily={font}
           fontSize='12px' fill='rgba(255,255,255,0.59)'>{SHORT_NAME} {VERSION}</text>
         <text x={WIDTH - 20} y={PICTURE_H + 30} textAnchor='end' dominantBaseline='central' fontFamily={font}

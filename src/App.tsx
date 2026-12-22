@@ -12,6 +12,7 @@ import { currentTab, NO_FIND, patchTab, setSettings, setState, tabName, useStore
 import { goTo, turned, turnPage } from './app/view.ts'
 import { stopReading } from './app/speech.ts'
 import { useCommandState } from './ui/commands.ts'
+import { Compare } from './ui/Compare.tsx'
 import { DialogHost } from './ui/Dialogs.tsx'
 import { FindBar } from './ui/FindBar.tsx'
 import { Icon } from './ui/icons.tsx'
@@ -77,12 +78,14 @@ function PageBox() {
 function StatusBar() {
   const tab = useStore(currentTab)
   const busy = useStore(s => s.busy)
+  const stop = useStore(s => s.stop)
   const tool = useStore(s => s.tool)
   const c = COMMANDS[`tool_${tool}`] ?? COMMANDS[tool === 'image' ? 'insert_image' : tool]
   return (
     <div className='statusbar'>
       <RecentButton />
       <span className='sb-path' title={tab?.info.path ?? ''}>{busy || (tab ? tab.info.path ?? 'Not saved yet' : '')}</span>
+      {stop && <button type='button' className='sb-stop' onClick={stop}>Stop</button>}
       {tab && <><span className='sb-tool' title={c?.tooltip}>{c ? c.ribbon ?? shortText(c.text) : ''}</span><PageBox />
         <ViewButtons />
         <span className='sb-zoom'>
@@ -139,6 +142,7 @@ export default function App() {
       </div>
       {reading ? <button type='button' className='leave-reading' onClick={() => setState({ reading: false })}>Leave the reading view (Esc)</button> : <StatusBar />}
       <Slideshow />
+      <Compare />
       <DialogHost />
       {toast && <div className='toast' role='status'>{toast}</div>}
     </div>

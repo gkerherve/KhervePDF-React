@@ -7,6 +7,8 @@
 pub mod commands;
 pub mod engine;
 pub mod oldapp;
+#[cfg(target_os = "macos")]
+mod quit;
 mod windowdrag;
 
 use tauri::Manager;
@@ -19,6 +21,8 @@ pub fn run() {
         .setup(|app| {
             let fonts = app.path().resource_dir()?.join("resources").join("fonts");
             engine::start(fonts);
+            #[cfg(target_os = "macos")]
+            quit::install(app.handle());
             // Windows: kPDF draws its own title bar (src/ui/TitleBar.tsx).
             #[cfg(windows)]
             if let Some(w) = app.get_webview_window("main") {
