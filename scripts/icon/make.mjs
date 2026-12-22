@@ -1,8 +1,10 @@
 // KhervePDF-React — kPDF, a PDF viewer and editor (Rust + React).
 // Copyright (C) 2026 Gwilherm Kerherve. GPL-3.0-or-later: see LICENSE.
 //
-// The kPDF icon, drawn from code in the style of kBook, kPaint and kTeX:
-//   node scripts/icon/make.mjs        writes public/icon.png (1024 px)
+// The kPDF icon and its starting image, drawn from code in the style of
+// kBook, kPaint and kTeX:
+//   node scripts/icon/make.mjs [icon|splash]
+// writes public/icon.png (1024 px) and public/splash.png (1280 x 720).
 //   npx tauri icon public/icon.png    makes every size of the packages
 // Needs Google Chrome, which draws it.
 import { execFileSync } from 'node:child_process'
@@ -63,10 +65,46 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" 
   ${pen(tip, [tip[0] + 262, tip[1] - 262], 40)}
   <g font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="216" text-anchor="middle"><text x="520" y="917" fill="#4a0c0a">kPDF</text><text x="512" y="909" fill="#fff">kPDF</text></g></svg>`
 
-const dir = mkdtempSync(join(tmpdir(), 'kpdf-icon-'))
-const out = process.argv[2] ?? new URL('../../public/icon.png', import.meta.url).pathname
-writeFileSync(join(dir, 'p.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style>${svg}`)
-execFileSync(CHROME, ['--headless=new', `--user-data-dir=${join(dir, 'profile')}`, '--no-first-run', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
-  '--window-size=1024,1024', `--screenshot=${out}`, 'file://' + join(dir, 'p.html')], { stdio: 'ignore', timeout: 60000 })
-rmSync(dir, { recursive: true, force: true })
-console.log(out)
+// ---- the starting image: three pages standing on a dark desk ---------------
+const LINE = '#a4a9b4'
+const lines = (x, y, widths, step = 34) => widths.map((w, i) => `<rect x="${x}" y="${y + i * step}" width="${w}" height="12" rx="6" fill="${LINE}"/>`).join('')
+function standing(x, y, k, body, back = 2) {
+  const m = (dx, dy) => `matrix(${AX * k} ${AY * k} 0 ${k} ${x + dx} ${y + dy})`
+  return `<path d="${page}" transform="${m(30, 26)}" fill="#000" opacity=".5" filter="url(#shadow)"/>
+  ${Array.from({ length: back }, (_, i) => back - i).map(i => `<path d="${page}" transform="${m(-13 * i, -8 * i)}" fill="${i > 1 ? '#969dab' : '#bcc1cc'}" stroke="#3a4050" stroke-width="3"/>`).join('')}
+  <g transform="${m(0, 0)}"><path d="${page}" fill="url(#sheet)" stroke="#3a4050" stroke-width="3"/>
+  <path d="M${W - FOLD} 0V${FOLD - 12}Q${W - FOLD} ${FOLD} ${W - FOLD + 12} ${FOLD}H${W}Z" fill="url(#fold)" stroke="#3a4050" stroke-width="3" stroke-linejoin="round"/>${body}</g>`
+}
+const chart = `<rect x="44" y="52" width="180" height="20" rx="10" fill="#4a5160"/>${lines(44, 96, [220, 190])}
+  <path d="M52 180V372H356" fill="none" stroke="#4a5160" stroke-width="5" stroke-linecap="round"/>
+  ${[[78, 90, '#2f7de0'], [134, 130, '#3fae5a'], [190, 78, '#f0b51e'], [246, 164, '#c92f27'], [302, 118, '#8b57d6']].map(([x, h, c]) => `<rect x="${x}" y="${369 - h}" width="38" height="${h}" rx="4" fill="${c}"/>`).join('')}
+  ${lines(44, 408, [310, 280])}`
+const form = `<rect x="44" y="52" width="150" height="20" rx="10" fill="#4a5160"/>${[104, 160, 216].map((y, i) => `<rect x="44" y="${y}" width="30" height="30" rx="6" fill="#fff" stroke="#6d7380" stroke-width="4"/>${i < 2 ? `<path d="M51 ${y + 15}l8 9 14-19" fill="none" stroke="#1f8a3b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}<rect x="94" y="${y + 9}" width="${[190, 150, 210][i]}" height="12" rx="6" fill="${LINE}"/>`).join('')}
+  ${lines(44, 282, [300, 270])}<path d="M44 440H330" stroke="#6d7380" stroke-width="4"/>
+  <path d="M58 428c22-62 48-74 44-34-3 28-20 44-10 40 18-8 26-52 40-48 12 4-10 42 6 40 18-2 20-34 34-32 10 2-2 28 12 28 22 0 40-24 84-34" fill="none" stroke="#1c4fb0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`
+const text = `<rect x="44" y="112" width="238" height="112" rx="14" fill="url(#band)" stroke="#6d100c" stroke-width="3"/><text x="163" y="200" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="90" text-anchor="middle" fill="#fff">PDF</text>
+  ${lines(44, 262, [312, 290])}<rect x="32" y="334" width="250" height="42" rx="8" fill="#ffd21f"/><rect x="44" y="349" width="226" height="12" rx="6" fill="#6d5a1c"/>${lines(44, 398, [300, 312, 200])}`
+const [FX, FY, FK] = [684, 266, 0.84]
+const nib = [FX + AX * FK * 288, FY + AY * FK * 288 + FK * 354]
+const splash = () => `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">${svg.slice(svg.indexOf('<defs>'), svg.indexOf('</defs>'))}
+  <linearGradient id="bg" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#46201d"/><stop offset="1" stop-color="#170807"/></linearGradient>
+  <radialGradient id="light" cx=".7" cy=".42" r=".6"><stop offset="0" stop-color="#e2463f" stop-opacity=".5"/><stop offset="1" stop-color="#e2463f" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1280" height="720" fill="url(#bg)"/><rect width="1280" height="720" fill="url(#light)"/>
+  ${standing(948, 158, 0.78, chart)}${standing(446, 222, 0.76, form)}${standing(FX, FY, FK, text)}
+  <g transform="translate(16 36)" opacity=".4" filter="url(#soft)"><path d="M${nib.join(' ')}L${nib[0] + 146} ${nib[1] - 97}" stroke="#1d0605" stroke-width="34" stroke-linecap="round"/></g>
+  ${pen(nib, [nib[0] + 176, nib[1] - 176], 29)}
+  <g font-family="Helvetica, Arial, sans-serif"><text x="64" y="330" font-size="104" font-weight="700" fill="#fff">kPDF</text><rect x="68" y="360" width="92" height="7" rx="3.5" fill="#ff5a4f"/>
+  <text x="68" y="418" font-size="30" fill="#f3dfdc">View, annotate</text><text x="68" y="456" font-size="30" fill="#f3dfdc">and edit PDFs</text><text x="68" y="660" font-size="20" fill="#b08a86">Part of the Kherve office</text></g></svg>`
+
+function render(svg, w, h, out) {
+  const dir = mkdtempSync(join(tmpdir(), 'kpdf-icon-'))
+  writeFileSync(join(dir, 'p.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent}svg{display:block}</style>${svg}`)
+  execFileSync(CHROME, ['--headless=new', `--user-data-dir=${join(dir, 'profile')}`, '--no-first-run', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000',
+    `--window-size=${w},${h}`, `--screenshot=${out}`, 'file://' + join(dir, 'p.html')], { stdio: 'ignore', timeout: 60000 })
+  rmSync(dir, { recursive: true, force: true })
+  console.log(out)
+}
+const root = new URL('../../', import.meta.url).pathname
+const what = process.argv[2]
+if (what !== 'splash') render(svg, 1024, 1024, root + 'public/icon.png')
+if (what !== 'icon') render(splash(), 1280, 720, root + 'public/splash.png')
