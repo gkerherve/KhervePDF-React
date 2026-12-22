@@ -6,6 +6,7 @@ A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tau
 - `npm run tauri dev` runs it; `npm run tauri build` packages it.
 - `npx tsc -b`, `npx vitest run`, `cd src-tauri && cargo test --test engine` must all pass before a commit.
 - In a browser on real PDFs: `cd src-tauri && cargo run --example bridge -- file.pdf`, then `npm run dev` and http://localhost:5184. No file dialogs there.
+- `node scripts/icon/make.mjs` draws the app icon; `npx tauri icon public/icon.png` makes its sizes.
 - To try a build without touching the settings of the installed app, give it its own identifier: `npm run tauri build -- --debug --bundles app --config '{"identifier":"com.kerherve.kpdf-test","productName":"kPDF Test"}'`.
 
 ## Shape
