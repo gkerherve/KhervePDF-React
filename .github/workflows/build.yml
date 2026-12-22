@@ -1,7 +1,7 @@
 # KhervePDF-React — GPL-3.0-or-later. See LICENSE.
 # The Windows and Linux installers: tested, built, installed and started, with
-# a picture of the window. Run by hand; scripts/release.sh
-# publishes them. The Mac DMGs are built on a Mac: no macOS runner here.
+# a picture of the window. Run by hand; scripts/release.sh publishes them.
+# The Mac DMGs are built on a Mac: no macOS runner here.
 name: Installers
 on:
   workflow_dispatch:
