@@ -13,12 +13,13 @@ A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tau
 - `src-tauri/src/engine/`: every PDF operation. MuPDF objects never leave one thread (`engine::run`). Undo is a snapshot of the file's bytes. Coordinates are points from the top left of the page as shown.
 - `src-tauri/src/commands.rs`: the `pdf` command, one `Op` per operation. An operation that changes the document returns the new `DocInfo`, whose `rev` tells the interface to draw again.
 - `engine/compare.rs`, `engine/ocr.rs`: Compare and Recognise Text. The Mac reader (Vision) can hang system-wide: it runs in a process of its own (`--read-page`) with a time limit, then Tesseract or the quick reader.
+- `engine/crypto.rs` (certificates, CMS), `engine/sign.rs` (in the PDF), `src/ui/Sign.tsx`: certificate signatures. A signature is added after the file's bytes; `Doc.signed` keeps a signed file's bytes so that an unchanged save writes them back. Check changes with `openssl cms -verify` or pyHanko, not only with kPDF. Never call MuPDF's `needs_password` on an open document: it loses the key.
 - `src-tauri/src/versions.rs`, `src/app/history.ts`: History. Copies of each save in the app's data folder (50 or 500 MB a document, the first always kept); git around the file is only read.
 - Assistants (MCP): `kPDF --mcp-server` (`src-tauri/src/mcp_server.rs`) is what Claude starts; it passes calls to the open window (`mcp.rs`, then `src/mcp/tools.ts`). `src/mcp/tools.json` lists the tools and who may use them. `KPDF_STATE_DIR` gives a test its own settings and socket. There is no assistant inside the app, by the owner's choice.
 - `src-tauri/src/quit.rs`: Cmd+Q and the Dock ask about unsaved changes.
 - `src-tauri/src/oldapp.rs`: the recent files of the Python app, brought over once; its settings are only read.
 - `src/app/`: state (`store.ts`), what each command does (`actions.ts`), files, view, print, speech, updates.
-- `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: digital signature, KherveRef.
+- `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: KherveRef.
 - `src/viewer/`: the pages and what the mouse does on them.
 - Tauri takes file drops, so HTML drag and drop does not work in the window: use pointer events.
 

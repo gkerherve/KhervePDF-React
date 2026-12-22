@@ -4,11 +4,12 @@
 // The app's modal dialogs, as promises: askForm (any number of fields),
 // askText, askChoice and showInfo.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { pickOpen } from '../platform/tauri.ts'
 
 export interface FormField {
   id: string
   label: string
-  kind?: 'text' | 'area' | 'password' | 'number' | 'select' | 'check' | 'color' | 'signature'
+  kind?: 'text' | 'file' | 'area' | 'password' | 'number' | 'select' | 'check' | 'color' | 'signature'
   value?: string
   options?: [string, string][]
   hint?: string
@@ -32,6 +33,11 @@ const ask = (r: Omit<Request, 'resolve'>) => new Promise<{ button: number, value
 export async function askForm(title: string, fields: FormField[], ok = 'OK', message?: ReactNode): Promise<Record<string, string> | null> {
   const r = await ask({ title, fields, message, buttons: [ok, 'Cancel'], primary: 0 })
   return r.button === 0 ? r.values : null
+}
+// The same with more buttons: the one pressed, and what was filled in.
+export async function askMore(title: string, fields: FormField[], buttons: string[], message?: ReactNode): Promise<[number, Record<string, string>]> {
+  const r = await ask({ title, fields, message, buttons, primary: 0 })
+  return [r.button, r.values]
 }
 export async function askText(title: string, label: string, value = '', kind: FormField['kind'] = 'text'): Promise<string | null> {
   const r = await askForm(title, [{ id: 'v', label, value, kind }])
@@ -73,6 +79,17 @@ function FieldRow({ f, value, onChange, first }: { f: FormField, value: string, 
   if (f.kind === 'signature') return <SignaturePad onChange={onChange} />
   if (f.kind === 'check') {
     return <label className='dlg-check'><input type='checkbox' checked={value === '1'} onChange={e => onChange(e.target.checked ? '1' : '')} />{f.label}</label>
+  }
+  if (f.kind === 'file') {
+    return (
+      <div className='dlg-field'>
+        <span>{f.label}</span>
+        <div className='dlg-file'>
+          <input ref={ref} type='text' aria-label={f.label} value={value} onChange={e => onChange(e.target.value)} />
+          <button type='button' onClick={() => { void pickOpen('certificate').then(([p]) => { if (p) onChange(p) }) }}>Browse…</button>
+        </div>
+      </div>
+    )
   }
   return (
     <label className='dlg-field'>

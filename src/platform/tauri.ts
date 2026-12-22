@@ -27,7 +27,7 @@ export type Rgb = [number, number, number]
 export interface OutlineItem { title: string, page?: number | null, uri?: string | null, children: OutlineItem[] }
 export interface DocInfo {
   id: number, path: string | null, pages: { w: number, h: number }[], outline: OutlineItem[], has_form: boolean,
-  encrypted: boolean, dirty: boolean, undo: string | null, redo: string | null, rev: number,
+  encrypted: boolean, signed: boolean, all_hold: boolean, signatures: number, dirty: boolean, undo: string | null, redo: string | null, rev: number,
 }
 export interface TextLine { block: number, rect: Rect, text: string, xs: number[] }
 export interface PageLink { rect: Rect, page: number | null, y: number | null, uri: string | null }
@@ -52,6 +52,11 @@ export interface Compared {
 }
 // A kept version of a file; `note` is a commit's subject, for those in git.
 export interface Version { id: string, when: number, size: number, note: string | null, current: boolean }
+// A certificate signature: good, added (the file grew after it), changed or unknown.
+export interface Signature {
+  name: string, issuer: string, self_made: boolean, out_of_date: boolean, when: number | null, reason: string, location: string,
+  state: 'good' | 'added' | 'changed' | 'unknown',
+}
 export interface Meta {
   title: string, author: string, subject: string, keywords: string, creator?: string, producer?: string, format?: string,
   encryption?: string, created?: string, modified?: string,
@@ -71,10 +76,13 @@ const PDF = { name: 'PDF', extensions: ['pdf'] }
 const PICTURES = { name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'tif', 'tiff', 'jp2', 'webp', 'svg'] }
 const ANY = ['pdf', ...PICTURES.extensions, 'epub', 'xps', 'cbz']
 
-export async function pickOpen(kind: 'pdf' | 'any' | 'picture', multiple = false): Promise<string[]> {
-  if (!isTauri) return []
+// In a browser there are no file dialogs: a test leaves the answers here.
+const answer = () => (bridge ? (window as { picks?: string[] }).picks?.shift() : undefined) ?? null
+
+export async function pickOpen(kind: 'pdf' | 'any' | 'picture' | 'certificate', multiple = false): Promise<string[]> {
+  if (!isTauri) return [answer()].filter(p => p !== null)
   const { open } = await import('@tauri-apps/plugin-dialog')
-  const filters = kind === 'picture' ? [PICTURES] : kind === 'pdf' ? [PDF] : [{ name: 'PDFs, pictures and e-books', extensions: ANY }, PDF]
+  const filters = kind === 'certificate' ? [{ name: 'Certificates', extensions: ['p12', 'pfx'] }] : kind === 'picture' ? [PICTURES] : kind === 'pdf' ? [PDF] : [{ name: 'PDFs, pictures and e-books', extensions: ANY }, PDF]
   const got = await open({ multiple, directory: false, filters })
   return Array.isArray(got) ? got : typeof got === 'string' ? [got] : []
 }
@@ -87,9 +95,9 @@ export async function pickFolder(title: string): Promise<string | null> {
 }
 
 export async function pickSave(suggested: string, ext = 'pdf'): Promise<string | null> {
-  if (!isTauri) return null
+  if (!isTauri) return answer()
   const { save } = await import('@tauri-apps/plugin-dialog')
-  const path = await save({ defaultPath: suggested, filters: [ext === 'pdf' ? PDF : { name: 'Text', extensions: [ext] }] })
+  const path = await save({ defaultPath: suggested, filters: [ext === 'pdf' ? PDF : { name: ext === 'p12' ? 'Certificate' : 'Text', extensions: [ext] }] })
   return path ? (path.toLowerCase().endsWith('.' + ext) ? path : `${path}.${ext}`) : null
 }
 

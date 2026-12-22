@@ -136,7 +136,7 @@ const RUN: Record<string, (a: Args) => Promise<unknown>> = {
   list_documents: async () => ({ documents: getState().tabs.map((t, i) => ({ ...about(t), in_front: i === getState().current, page_shown: t.page + 1 })) }),
   get_document_info: async a => {
     const t = tabOf(a), m = await pdf<Meta>('meta', doc(t))
-    return { ...about(t), page_sizes: t.info.pages.slice(0, 500).map((p, i) => ({ page: i + 1, width: round([p.w])[0], height: round([p.h])[0] })), bookmarks: flat(t.info.outline), properties: m, has_form: t.info.has_form, has_password: t.info.encrypted, undo: t.info.undo, redo: t.info.redo }
+    return { ...about(t), page_sizes: t.info.pages.slice(0, 500).map((p, i) => ({ page: i + 1, width: round([p.w])[0], height: round([p.h])[0] })), bookmarks: flat(t.info.outline), properties: m, has_form: t.info.has_form, has_password: t.info.encrypted, signatures: t.info.signatures ? await pdf('signatures', doc(t)) : [], undo: t.info.undo, redo: t.info.redo }
   },
   read_pages: async a => {
     const t = tabOf(a), out: Args[] = []
@@ -249,7 +249,7 @@ const RUN: Record<string, (a: Args) => Promise<unknown>> = {
   },
   undo: async a => { const t = tabOf(a), what = t.info.undo ?? fail('There is nothing to undo.'); await act(t, 'undo'); return done(t, { undone: what }) },
   redo: async a => { const t = tabOf(a), what = t.info.redo ?? fail('There is nothing to redo.'); await act(t, 'redo'); return done(t, { redone: what }) },
-  save_document: async a => save(tabOf(a), null),
+  save_document: async a => save(tabOf(a), null, a.break_signature === true),
   new_document: async () => { addTab(await pdf('blank', { w: 595.28, h: 841.89 })); return about(currentTab()!) },
 
   open_document: async a => {
@@ -262,7 +262,7 @@ const RUN: Record<string, (a: Args) => Promise<unknown>> = {
     }
     return about(currentTab()!)
   },
-  save_document_as: async a => { const path = await pathOf(a, 'path', '.pdf'); await fresh(path, a); return save(tabOf(a), path) },
+  save_document_as: async a => { const path = await pathOf(a, 'path', '.pdf'); await fresh(path, a); return save(tabOf(a), path, true) },
   extract_pages: async a => {
     const t = tabOf(a), path = await pathOf(a, 'path', '.pdf'), pages = some(str(a, 'pages'), 'pages') && pagesOf(t, a)
     await fresh(path, a)
@@ -277,9 +277,10 @@ const RUN: Record<string, (a: Args) => Promise<unknown>> = {
   },
 }
 
-async function save(t: Tab, as: string | null) {
+async function save(t: Tab, as: string | null, unsign: boolean) {
   const path = as ?? t.info.path ?? fail('This document has no file yet. Use save_document_as.')
-  applyInfo(await pdf('save', { ...doc(t), path, options: {}, keep: getState().settings.keepVersions }))
+  if (t.info.signed && t.info.dirty && !unsign) fail('This PDF is signed, and with the changes saved in it the signature no longer holds. Save it under another name, or ask the user and pass break_signature.')
+  applyInfo(await pdf('save', { ...doc(t), path, options: { break_signatures: unsign }, keep: getState().settings.keepVersions }))
   return done(t, { ...(redacted.has(t.info.id) && { note: 'History on this computer keeps earlier versions with what was redacted. The user can delete them in Tools > History.' }) })
 }
 

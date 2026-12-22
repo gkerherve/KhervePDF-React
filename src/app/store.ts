@@ -9,7 +9,7 @@ import { baseName } from '../platform/tauri.ts'
 
 export type Tool = 'select' | 'hand' | 'object' | 'edit_text' | 'move_text' | 'picture' | 'highlight' | 'underline' | 'strikeout'
   | 'squiggly' | 'pen' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'text' | 'note' | 'stamp' | 'signature' | 'redact' | 'whiteout'
-  | 'erase' | 'crop' | 'image'
+  | 'erase' | 'crop' | 'image' | 'certify'
 export type Fit = 'width' | 'page' | null
 export type RibbonMode = 'full' | 'tabs' | 'hidden'
 export type Side = 'pages' | 'outline' | 'comments' | null
@@ -48,6 +48,9 @@ export interface Settings {
   styles: Record<string, PenStyle>
   // The drawn signature: strokes in a box 1 wide.
   signature: [number, number][][] | null
+  // The certificate file last signed with, and the place written then.
+  certificate: string
+  signingPlace: string
 }
 
 export interface Find { open: boolean, text: string, hits: { page: number, rect: Rect }[], at: number, busy: boolean }
@@ -88,7 +91,7 @@ const KEY = 'kpdf.settings'
 const DEFAULTS: Settings = {
   theme: typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
   recent: [], ribbon: 'full', side: 'pages', night: 'off', layout: 'single', seamless: false, keepVersions: true, author: '', autoUpdate: true, lastUpdateCheck: 0,
-  places: {}, styles: {}, signature: null,
+  places: {}, styles: {}, signature: null, certificate: '', signingPlace: '',
 }
 function load(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return DEFAULTS }

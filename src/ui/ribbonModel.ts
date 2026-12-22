@@ -120,7 +120,7 @@ const cmds: Command[] = [
   { id: 'ocr', text: 'Recognise Text', icon: 'ocr', tooltip: 'Makes scanned pages searchable: reads their words' },
   { id: 'git', text: 'History', icon: 'history', tooltip: 'Earlier versions of this PDF: look at them, compare, or go back' },
   { id: 'connect', text: 'Connect to Claude…', icon: 'ai', tooltip: 'Let Claude, or another assistant, work in the PDFs you have open (MCP)' },
-  { id: 'digital_sign', text: 'Digital Signature', icon: 'certificate', later: LATER },
+  { id: 'digital_sign', text: 'Digital Signature', icon: 'certificate', tooltip: 'Sign this PDF with a certificate, or see whether its signatures still hold' },
   { id: 'kref', text: 'Add to KherveRef', icon: 'reference', later: LATER },
 
   { id: 'user_guide', text: 'Help', icon: 'help', shortcut: 'F1', tooltip: 'How to do things in kPDF, and the shortcuts' },

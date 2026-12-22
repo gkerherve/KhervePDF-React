@@ -87,6 +87,7 @@ function StatusBar() {
       <RecentButton />
       <span className='sb-path' title={tab?.info.path ?? ''}>{busy || (tab ? tab.info.path ?? 'Not saved yet' : '')}</span>
       {stop && <button type='button' className='sb-stop' onClick={stop}>Stop</button>}
+      {tab && tab.info.signatures > 0 && <button type='button' className={'sb-stop' + (tab.info.all_hold ? ' sb-good' : '')} title='See the signatures' onClick={() => { void runAction('digital_sign') }}>{!tab.info.signed ? 'Signature no longer holds' : tab.info.dirty ? 'Changed since signed' : tab.info.all_hold ? 'Signed' : 'Check the signatures'}</button>}
       {tab && <><span className='sb-tool' title={c?.tooltip}>{c ? c.ribbon ?? shortText(c.text) : ''}</span><PageBox />
         <ViewButtons />
         <span className='sb-zoom'>

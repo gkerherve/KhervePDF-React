@@ -13,6 +13,7 @@ const HOW: [string, string][] = [
   ['Write on a page', 'Annotate ▸ Text Box, then click or drag. Pick Object moves, resizes and restyles it later; a double-click changes its words.'],
   ['Highlight', 'Choose Highlight and drag over the words, or select the words first and then press Highlight.'],
   ['Sign', 'Annotate ▸ Sign. Draw your signature once; it is kept on this computer.'],
+  ['Sign with a certificate', 'Tools ▸ Digital Signature. It shows that nothing changed since you signed. Use the .p12 or .pfx file you were given, or make one there. The same button checks the signatures a PDF already has.'],
   ['Fill in a form', 'Click a field on the page and type. Flatten makes the answers permanent.'],
   ['Remove something for good', 'Edit ▸ Redact, drag over it, then Apply Redactions and save. Cover only hides it.'],
   ['Reorder pages', 'Drag them in the Pages panel. Ctrl or Shift picks several, for Delete, Rotate and Extract.'],

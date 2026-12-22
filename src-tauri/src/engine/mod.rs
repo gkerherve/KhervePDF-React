@@ -9,11 +9,13 @@
 pub mod annots;
 pub mod compare;
 mod copy;
+pub mod crypto;
 pub mod edit;
 pub mod fonts;
 pub mod forms;
 pub mod ocr;
 pub mod pages;
+pub mod sign;
 pub mod text;
 
 use mupdf::pdf::{Encryption, PdfDocument, PdfPage, PdfWriteOptions};
@@ -49,6 +51,11 @@ pub struct Doc {
     /// Counts the changes; `saved` is the count at the last save.
     pub rev: u64,
     saved: u64,
+    /// The file as it is, for a signed one, and the `rev` it belongs to:
+    /// its signatures hold only for these very bytes.
+    signed: Option<(u64, Arc<Vec<u8>>)>,
+    /// Every one of them held when it was opened.
+    all_hold: bool,
 }
 
 #[derive(Default)]
@@ -83,6 +90,12 @@ pub struct DocInfo {
     pub outline: Vec<OutlineItem>,
     pub has_form: bool,
     pub encrypted: bool,
+    /// Saving a change now breaks a signature that holds.
+    pub signed: bool,
+    /// All its signatures were checked and hold.
+    pub all_hold: bool,
+    /// How many signatures it has.
+    pub signatures: usize,
     pub dirty: bool,
     pub undo: Option<String>,
     pub redo: Option<String>,
@@ -116,6 +129,8 @@ pub struct SaveOptions {
     pub compress: bool,
     /// Some("") takes the password off, Some(p) sets it, None keeps it.
     pub password: Option<String>,
+    /// Save a changed document although its signatures then no longer hold.
+    pub break_signatures: bool,
 }
 
 fn read_options() -> PdfWriteOptions {
@@ -147,7 +162,20 @@ fn outline_out(items: &[Outline]) -> Vec<OutlineItem> {
 
 impl Doc {
     fn new(pdf: PdfDocument, path: Option<String>, password: String) -> Self {
-        Doc { pdf, path, password, undo: vec![], redo: vec![], rev: 0, saved: 0 }
+        Doc { pdf, path, password, undo: vec![], redo: vec![], rev: 0, saved: 0, signed: None, all_hold: false }
+    }
+
+    /// Keeps the file's bytes when it has signatures that hold.
+    fn keep_signed(&mut self, file: &[u8]) {
+        let all = sign::judge_all(&self.pdf, file);
+        let holds = all.iter().any(|s| s.state != "changed");
+        self.all_hold = all.iter().all(|s| matches!(s.state, "good" | "added"));
+        self.signed = holds.then(|| (self.rev, Arc::new(file.to_vec())));
+    }
+
+    /// The signed file, while nothing was changed in it.
+    pub fn as_signed(&self) -> Option<Arc<Vec<u8>>> {
+        self.signed.as_ref().filter(|s| s.0 == self.rev).map(|s| s.1.clone())
     }
 
     pub fn count(&self) -> Res<usize> {
@@ -165,6 +193,13 @@ impl Doc {
         let mut out = Vec::new();
         self.pdf.write_to_with_options(&mut out, read_options()).map_err(e)?;
         Ok(Arc::new(out))
+    }
+
+    /// Whether it takes a password to open it. MuPDF must not be asked with
+    /// `needs_password` once the document is open: it tries the empty
+    /// password and loses the key, and every page after that reads as noise.
+    fn locked(&self) -> bool {
+        !self.password.is_empty() && self.pdf.metadata(MetadataName::Encryption).is_ok_and(|m| !m.is_empty() && m != "None")
     }
 
     pub fn dirty(&self) -> bool {
@@ -230,7 +265,10 @@ impl Doc {
             pages,
             outline: self.pdf.outlines().map(|o| outline_out(&o)).unwrap_or_default(),
             has_form: self.pdf.has_acro_form().unwrap_or(false),
-            encrypted: self.pdf.needs_password().unwrap_or(false),
+            encrypted: self.locked(),
+            signed: self.signed.is_some(),
+            all_hold: self.as_signed().is_some() && self.all_hold,
+            signatures: sign::count(&self.pdf),
             dirty: self.dirty(),
             undo: self.undo.last().map(|s| s.label.clone()),
             redo: self.redo.last().map(|s| s.label.clone()),
@@ -273,6 +311,15 @@ impl Doc {
     }
 
     pub fn save(&mut self, path: &str, o: &SaveOptions) -> Res<()> {
+        if self.signed.is_some() && !o.break_signatures {
+            let same = self.as_signed().filter(|_| !o.compress && o.password.is_none());
+            // The window looks for this word and asks.
+            let bytes = same.ok_or("SIGNED")?;
+            write_atomic(Path::new(path), &bytes)?;
+            self.path = Some(path.into());
+            self.saved = self.rev;
+            return Ok(());
+        }
         let mut w = read_options();
         if o.compress {
             w.set_garbage_level(4).set_compress(true).set_compress_images(true).set_compress_fonts(true);
@@ -311,6 +358,7 @@ impl Doc {
         }
         self.path = Some(path.into());
         self.saved = self.rev;
+        self.signed = None;
         Ok(())
     }
 
@@ -355,6 +403,20 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Res<()> {
     Ok(())
 }
 
+/// A file only this user may read (a private key).
+pub fn write_private(path: &Path, bytes: &[u8]) -> Res<()> {
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let done = o.open(&tmp).and_then(|mut f| std::io::Write::write_all(&mut f, bytes)).and_then(|_| std::fs::rename(&tmp, path));
+    done.map_err(|x| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("Could not save {}: {x}", path.display())
+    })
+}
+
 impl Engine {
     pub fn doc(&mut self, id: u32) -> Res<&mut Doc> {
         self.docs.get_mut(&id).ok_or_else(|| "That document is closed.".into())
@@ -378,6 +440,8 @@ impl Engine {
         if !is_pdf {
             // An image or e-book turned into a PDF still has to be saved.
             doc.rev = 1;
+        } else {
+            doc.keep_signed(&bytes);
         }
         self.add(doc)
     }
@@ -393,7 +457,7 @@ impl Engine {
     /// Makes `id` what `from` is, as a change that can be undone.
     pub fn restore(&mut self, id: u32, from: u32) -> Res<DocInfo> {
         let d = self.doc(from)?;
-        let (bytes, locked, password) = (d.bytes()?, d.pdf.needs_password().map_err(e)?, d.password.clone());
+        let (bytes, locked, password) = (d.bytes()?, d.locked(), d.password.clone());
         let to = self.doc(id)?;
         // The undo steps are all opened with one password.
         if locked && !to.password.is_empty() && to.password != password {

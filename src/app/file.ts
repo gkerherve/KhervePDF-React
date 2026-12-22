@@ -106,6 +106,16 @@ export async function saveTab(tab: Tab | null = currentTab(), as = false, option
     toast(`${baseName(path)} is open in another tab. Close it first, or choose another name.`)
     return false
   }
+  // A signature holds for the file as it was signed, not with changes in it.
+  const now = getState().tabs.find(t => t.info.id === tab.info.id) ?? tab
+  if (now.info.signed && (now.info.dirty || options.compress || options.password !== undefined)) {
+    if (path === tab.info.path) {
+      const b = await askChoice('This PDF is signed', 'Saved with your changes, it no longer counts as signed. A copy keeps the signed file as it is.', ['Save a Copy…', 'Save Anyway', 'Cancel'])
+      if (b === 2) return false
+      if (b === 0) return saveTab(now, true, options)
+    }
+    options = { ...options, break_signatures: true }
+  }
   const secret = !!options.password || redacted.has(tab.info.id)
   const ok = await busy(`Saving ${baseName(path)}…`, async () => { applyInfo(await pdf('save', { doc: tab.info.id, path, options, keep: getState().settings.keepVersions })); return true })
   if (!ok) return false

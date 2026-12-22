@@ -7,6 +7,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { hex } from '../app/actions.ts'
 import { change } from '../app/file.ts'
 import { styleOf, useStore, type Tab } from '../app/store.ts'
+import { signWith } from '../ui/Sign.tsx'
 import { annotsOf, fieldsOf, linksOf, picturesOf } from '../app/view.ts'
 import { renderPage, type Annot, type Field, type PageLink, type Picture, type Rect } from '../platform/tauri.ts'
 
@@ -61,7 +62,11 @@ export function PageCanvas({ doc, rev, page, scale, wait = 0 }: { doc: number, r
 function FieldBox({ f, k, tab }: { f: Field, k: number, tab: Tab }) {
   const [v, setV] = useState(f.value)
   useEffect(() => setV(f.value), [f.value, tab.info.rev])
-  if (f.kind === 'button' || f.kind === 'signature') return null
+  if (f.kind === 'button') return null
+  if (f.kind === 'signature') {
+    if (f.value) return null
+    return <button type='button' className='field field-sign' data-field={f.id} style={{ ...place(f.rect, k), fontSize: Math.min((f.rect[3] - f.rect[1]) * k * 0.5, 12 * k) }} title={f.label || f.name} onClick={() => { void signWith(tab, f) }}>Sign here</button>
+  }
   const put = (value: string) => { if (value !== f.value) void change('set_field', { page: f.page, id: f.id, value }, tab).then(ok => { if (!ok) setV(f.value) }) }
   const h = (f.rect[3] - f.rect[1]) * k
   const common = { 'data-field': f.id, title: f.label || f.name, 'aria-label': f.label || f.name, disabled: f.readonly, className: 'field', style: { ...place(f.rect, k), fontSize: Math.min(h * 0.68, 12 * k) } }

@@ -434,3 +434,121 @@ fn history_shows_what_git_kept() {
     let first = l.iter().find(|v| v.note.as_deref() == Some("Update a.pdf")).unwrap();
     assert_eq!(store.read(&first.id).unwrap(), b"one");
 }
+
+#[test]
+fn a_locked_document_keeps_its_text() {
+    let mut g = engine();
+    let id = open(&mut g, "13-invoice.pdf");
+    let text = g.doc(id).unwrap().plain_text(0).unwrap();
+    assert!(text.len() > 200);
+    let p = tmp("kept-locked.pdf");
+    g.doc(id).unwrap().save(&p, &SaveOptions { password: Some("abc".into()), ..Default::default() }).unwrap();
+    assert!(g.info(id).unwrap().encrypted);
+    assert_eq!(g.doc(id).unwrap().plain_text(0).unwrap(), text, "after the save");
+    for round in 0..2 {
+        assert_eq!(g.open(&p, "").unwrap_err(), "PASSWORD");
+        let d = g.open(&p, "abc").unwrap();
+        assert!(d.encrypted);
+        g.info(d.id).unwrap();
+        assert_eq!(g.doc(d.id).unwrap().plain_text(0).unwrap(), text, "opened, round {round}");
+        g.doc(d.id).unwrap().change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
+        g.undo(d.id, true).unwrap();
+        g.info(d.id).unwrap();
+        assert_eq!(g.doc(d.id).unwrap().plain_text(0).unwrap(), text, "after an undo");
+        g.doc(d.id).unwrap().save(&p, &SaveOptions::default()).unwrap();
+    }
+    let d = g.open(&p, "abc").unwrap().id;
+    g.doc(d).unwrap().save(&p, &SaveOptions { password: Some(String::new()), ..Default::default() }).unwrap();
+    let free = g.open(&p, "").unwrap();
+    assert!(!free.encrypted);
+    assert_eq!(g.doc(free.id).unwrap().plain_text(0).unwrap(), text, "unlocked again");
+}
+
+#[test]
+fn signs_and_notices_changes() {
+    use khervepdf_lib::engine::crypto::{Identity, make};
+    use khervepdf_lib::engine::sign::Signing;
+    let mut g = engine();
+    let fonts = g.fonts.clone();
+    let file = make("Zoé O'Neil, Dr", "Example; Lab", "open sesame").unwrap();
+    assert!(Identity::open(&file, "wrong").is_err_and(|x| x.contains("password")));
+    let who = Identity::open(&file, "open sesame").unwrap();
+    assert_eq!(who.name(), "Zoé O'Neil, Dr");
+    assert!(who.refuse().is_none());
+
+    let id = open(&mut g, "07-academic-article.pdf");
+    let before = g.doc(id).unwrap().count().unwrap();
+    let shown = Signing { reason: "Approved".into(), when: "today".into(), rect: Some([300.0, 700.0, 520.0, 760.0]), strokes: vec![vec![[0.0, 0.2], [0.5, 0.0], [1.0, 0.3]]], ..Default::default() };
+    let one = tmp("signed-1.pdf");
+    std::fs::write(&one, g.doc(id).unwrap().sign(&shown, &who, &fonts).unwrap()).unwrap();
+    assert_eq!(g.info(id).unwrap().signatures, 0, "the document itself is left alone");
+
+    let a = g.open(&one, "").unwrap();
+    assert!(a.signed && a.all_hold && !a.dirty && a.pages.len() == before);
+    let s = g.doc(a.id).unwrap().signatures().unwrap();
+    assert_eq!((s.len(), s[0].state, s[0].name.as_str(), s[0].reason.as_str()), (1, "good", "Zoé O'Neil, Dr", "Approved"));
+    assert!(s[0].self_made && !s[0].out_of_date && s[0].when.is_some());
+    // Seen on the page.
+    let (w, _, px) = g.doc(a.id).unwrap().render(0, 1.0).unwrap();
+    let ink = |x: usize, y: usize| px[(y * w as usize + x) * 4..][..3].iter().any(|c| *c < 150);
+    assert!((305..515).any(|x| (705..755).any(|y| ink(x, y))));
+
+    // A second signature leaves the first one standing.
+    let two = tmp("signed-2.pdf");
+    let hidden = Signing::default();
+    std::fs::write(&two, g.doc(a.id).unwrap().sign(&hidden, &who, &fonts).unwrap()).unwrap();
+    let b = g.open(&two, "").unwrap();
+    let states: Vec<_> = g.doc(b.id).unwrap().signatures().unwrap().iter().map(|s| s.state).collect();
+    assert_eq!(states, ["added", "good"]);
+
+    // Saved unchanged under another name, it is the same file.
+    let copy = tmp("signed-copy.pdf");
+    g.doc(b.id).unwrap().save(&copy, &SaveOptions::default()).unwrap();
+    assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(&two).unwrap());
+
+    // A change is told of before it is saved, and seen afterwards.
+    g.doc(b.id).unwrap().change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
+    assert!(g.doc(b.id).unwrap().signatures().unwrap().iter().all(|s| s.state == "changed"));
+    assert_eq!(g.doc(b.id).unwrap().save(&copy, &SaveOptions::default()).unwrap_err(), "SIGNED");
+    assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(&two).unwrap());
+    g.doc(b.id).unwrap().save(&copy, &SaveOptions { break_signatures: true, ..Default::default() }).unwrap();
+    let c = g.open(&copy, "").unwrap();
+    assert!(!c.signed && !c.all_hold && c.signatures == 2);
+    // Signed anew, the earlier ones still do not hold.
+    std::fs::write(&two, g.doc(c.id).unwrap().sign(&hidden, &who, &fonts).unwrap()).unwrap();
+    let c = g.open(&two, "").unwrap();
+    assert!(c.signed && !c.all_hold && c.signatures == 3);
+
+    // One byte changed by someone else.
+    let mut bytes = std::fs::read(&one).unwrap();
+    let at = bytes.windows(6).position(|w| w == b"/Title").map_or(1000, |p| p + 8);
+    bytes[at] ^= 1;
+    std::fs::write(&copy, bytes).unwrap();
+    if let Ok(d) = g.open(&copy, "") {
+        assert!(g.doc(d.id).unwrap().signatures().unwrap().iter().all(|s| s.state == "changed"));
+    }
+}
+
+#[test]
+fn signs_a_turned_page_in_another_alphabet() {
+    use khervepdf_lib::engine::crypto::{Identity, make};
+    use khervepdf_lib::engine::sign::Signing;
+    let mut g = engine();
+    let fonts = g.fonts.clone();
+    let who = Identity::open(&make("Ελένη Παππά", "", "p").unwrap(), "p").unwrap();
+    let id = open(&mut g, "13-invoice.pdf");
+    g.doc(id).unwrap().change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
+    // A password on the file must not lock the signature away.
+    let locked = tmp("locked.pdf");
+    g.doc(id).unwrap().save(&locked, &SaveOptions { password: Some("abc".into()), ..Default::default() }).unwrap();
+    let l = g.open(&locked, "abc").unwrap().id;
+    let out = tmp("locked-signed.pdf");
+    let s = Signing { rect: Some([400.0, 300.0, 640.0, 370.0]), location: "Αθήνα".into(), ..Default::default() };
+    std::fs::write(&out, g.doc(l).unwrap().sign(&s, &who, &fonts).unwrap()).unwrap();
+    let o = g.open(&out, "abc").unwrap().id;
+    let got = g.doc(o).unwrap().signatures().unwrap();
+    assert_eq!((got[0].state, got[0].name.as_str(), got[0].location.as_str()), ("good", "Ελένη Παππά", "Αθήνα"));
+    let (w, h, px) = g.doc(o).unwrap().render(0, 1.0).unwrap();
+    let dark = (402..638).filter(|&x| (302..368).any(|y| px[(y * w as usize + x) * 4] < 120)).count();
+    assert!(dark > 60 && h > 300, "the name is drawn along the box: {dark}");
+}

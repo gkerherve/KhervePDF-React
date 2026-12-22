@@ -82,6 +82,10 @@ fn field(w: &PdfWidget, page: usize) -> Option<Field> {
         // Each button's own state, not its group's value.
         value = obj.get_dict("AS").ok().flatten().and_then(|v| v.as_name().ok()).and_then(|v| String::from_utf8(v).ok()).unwrap_or("Off".into());
     }
+    if t == WidgetType::Signature {
+        // Only whether it is taken.
+        value = if obj.get_dict("V").ok().flatten().is_some_and(|v| v.is_dict().unwrap_or(false)) { "signed".into() } else { String::new() };
+    }
     Some(Field {
         id: w.xref().ok()?,
         page,

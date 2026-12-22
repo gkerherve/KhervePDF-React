@@ -7,7 +7,9 @@
 use crate::engine::annots::{NewAnnot, Patch, Style};
 use crate::engine::edit::Restyle;
 use crate::engine::ocr::SeenPage;
+use crate::engine::crypto::{self, Identity};
 use crate::engine::pages::Mark;
+use crate::engine::sign::Signing;
 use crate::engine::{Meta, OutlineItem, Res, SaveOptions, e, run};
 use crate::versions;
 use serde::{Deserialize, Serialize};
@@ -16,7 +18,7 @@ use std::sync::Mutex;
 
 type Rect = [f32; 4];
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Op {
     Open { path: String, #[serde(default)] password: String },
@@ -81,10 +83,23 @@ pub enum Op {
     OpenVersion { doc: u32, path: String, version: String, #[serde(default)] password: String },
     RestoreVersion { doc: u32, from: u32 },
     ForgetVersions { path: String },
+    /// Signs with a certificate into a new file; the document stays as it is.
+    Sign { doc: u32, path: String, signing: Signing },
+    /// The signatures it has, and whether they hold.
+    Signatures { doc: u32 },
+    /// Whose certificate it is, if the password opens it and it can sign.
+    CheckCertificate { path: String, password: String },
+    MakeCertificate { path: String, name: String, #[serde(default)] organisation: String, password: String },
 }
 
 fn v<T: Serialize>(x: T) -> Res<Value> {
     to_value(x).map_err(e)
+}
+
+fn identity(path: &str, password: &str) -> Res<Identity> {
+    let bytes = std::fs::read(path).map_err(|x| format!("Could not open the certificate: {x}"))?;
+    let who = Identity::open(&bytes, password)?;
+    who.refuse().map_or(Ok(who), Err)
 }
 
 #[tauri::command(async)]
@@ -115,6 +130,21 @@ pub fn pdf(op: Op) -> Res<Value> {
             v(run(move |g| g.open_copy(&bytes, &password, Some(doc)))?)
         }
         Op::ForgetVersions { path } => v(versions::forget(&path)?),
+        Op::CheckCertificate { path, password } => v(identity(&path, &password)?.name()),
+        Op::Sign { doc, path, signing } => {
+            let who = identity(&signing.certificate, &signing.password)?;
+            v(run(move |g| {
+                let fonts = g.fonts.clone();
+                let d = g.doc(doc)?;
+                if d.path.as_deref() == Some(path.as_str()) {
+                    return Err("Choose another name: this would replace the open document.".into());
+                }
+                let out = d.sign(&signing, &who, &fonts)?;
+                crate::engine::write_atomic(std::path::Path::new(&path), &out)
+            })?)
+        }
+        // Making the key takes a moment.
+        Op::MakeCertificate { path, name, organisation, password } => v(crate::engine::write_private(std::path::Path::new(&path), &crypto::make(&name, &organisation, &password)?)?),
         op => run(move |g| handle(g, op)),
     }
 }
@@ -198,8 +228,9 @@ pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
             v(crate::engine::write_atomic(std::path::Path::new(&path), out.as_bytes())?)
         }
         Op::AddSeen { doc, pages } => change!(doc, "Recognise text", |d| d.add_seen(&pages, &fonts)),
+        Op::Signatures { doc } => v(g.doc(doc)?.signatures()?),
         Op::RestoreVersion { doc, from } => v(g.restore(doc, from)?),
-        Op::Compare { .. } | Op::Recognize { .. } | Op::Versions { .. } | Op::OpenVersion { .. } | Op::ForgetVersions { .. } => Err("Ask `pdf` for this.".into()),
+        Op::Compare { .. } | Op::Recognize { .. } | Op::Versions { .. } | Op::OpenVersion { .. } | Op::ForgetVersions { .. } | Op::Sign { .. } | Op::CheckCertificate { .. } | Op::MakeCertificate { .. } => Err("Ask `pdf` for this.".into()),
         Op::PagePng { doc, page, scale } => {
             use base64::Engine;
             v(base64::engine::general_purpose::STANDARD.encode(g.doc(doc)?.png(page, scale)?))

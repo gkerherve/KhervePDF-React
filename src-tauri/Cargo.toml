@@ -28,11 +28,19 @@ mupdf = { version = "0.8.0", default-features = false, features = ["js", "xps", 
 # Compares the words of two documents (Apache-2.0).
 similar = "2"
 # Reads the versions KhervePDF kept in git (never writes to a repository).
+git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
+# Certificate signatures (Apache-2.0 / MIT). RSA with PKCS #1 v1.5, the
+# signature every PDF reader knows, and the two common elliptic curves.
+p12-keystore = "0.4"
+cms = { version = "=0.3.0-rc.2", features = ["builder", "std"] }
+rsa = "0.10"
+p256 = "0.14"
+p384 = "0.14"
+sha1 = "0.11"
 # The assistant connection: a random word, pictures as text, Codex's settings.
 getrandom = "0.3"
 base64 = "0.23"
 toml_edit = "0.25"
-git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

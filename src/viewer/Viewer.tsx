@@ -4,6 +4,7 @@
 // The document: its pages in a scrolling desk, and what the mouse does on
 // them with each tool.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Ptr } from 'react'
+import { signHere } from '../ui/Sign.tsx'
 import { annotStyle, markSelection, setTool } from '../app/actions.ts'
 import { change } from '../app/file.ts'
 import { currentTab, getState, patchTab, setState, styleOf, toast, useStore, type Tab } from '../app/store.ts'
@@ -66,7 +67,7 @@ function resized(r: Rect, h: string, dx: number, dy: number, keep: boolean): Rec
 
 const DRAWN: Record<string, Live['kind']> = {
   pen: 'ink', line: 'line', arrow: 'arrow', rect: 'rect', ellipse: 'ellipse', text: 'box', stamp: 'box', signature: 'box', image: 'box',
-  redact: 'box', whiteout: 'box', crop: 'box',
+  redact: 'box', whiteout: 'box', crop: 'box', certify: 'box',
 }
 const MARKS = ['highlight', 'underline', 'strikeout', 'squiggly']
 
@@ -368,6 +369,7 @@ export function Viewer({ tab }: { tab: Tab }) {
       setEdit({ page, rect: r, text: '', size: st.size, color: st.color, pitch: st.size * 1.2, wrap: true })
       return
     }
+    if (tool === 'certify') { await signHere(tab, page, small ? usual(210, 60) : r); return }
     if (tool === 'stamp') { if (await add({ kind: 'stamp', rect: small ? usual(170, 45) : r, name: payload })) setTool('object'); return }
     if (tool === 'signature') {
       const strokes = getState().settings.signature

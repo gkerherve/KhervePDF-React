@@ -7,8 +7,9 @@ View, annotate and edit PDFs. kPDF is KhervePDF rewritten in Rust with a React w
 - **Annotate**: highlight, underline, pen, shapes, text boxes, notes, stamps, signature.
 - **Pages**: insert, delete, rotate, reorder, merge, extract, split, crop, numbers, watermark, bookmarks.
 - **Forms and passwords**: fill in fields, open and save encrypted files.
+- **Certificate signatures**: sign with a .p12 or .pfx file, make one, check the signatures of a PDF.
 
-Not here yet, still in the Python KhervePDF: digital signatures, KherveRef.
+Not here yet, still in the Python KhervePDF: KherveRef.
 
 ## Build
 
