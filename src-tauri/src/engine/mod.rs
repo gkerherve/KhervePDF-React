@@ -382,6 +382,33 @@ impl Engine {
         self.add(doc)
     }
 
+    /// A document of its own, with no file. `like` is open already: its
+    /// password is tried before one is asked for.
+    pub fn open_copy(&mut self, bytes: &[u8], password: &str, like: Option<u32>) -> Res<DocInfo> {
+        let known = like.and_then(|id| self.docs.get(&id)).map(|d| d.password.clone()).unwrap_or_default();
+        let password = if password.is_empty() { known.as_str() } else { password };
+        self.add(Doc::new(open_bytes(bytes, password)?, None, password.into()))
+    }
+
+    /// Makes `id` what `from` is, as a change that can be undone.
+    pub fn restore(&mut self, id: u32, from: u32) -> Res<DocInfo> {
+        let d = self.doc(from)?;
+        let (bytes, locked, password) = (d.bytes()?, d.pdf.needs_password().map_err(e)?, d.password.clone());
+        let to = self.doc(id)?;
+        // The undo steps are all opened with one password.
+        if locked && !to.password.is_empty() && to.password != password {
+            return Err("That version has another password. Use Save a Copy instead.".into());
+        }
+        to.change("Restore version", |t| {
+            t.pdf = open_bytes(&bytes, &password)?;
+            Ok(())
+        })?;
+        if locked {
+            to.password = password;
+        }
+        self.info(id)
+    }
+
     pub fn blank(&mut self, w: f32, h: f32) -> Res<DocInfo> {
         let mut pdf = PdfDocument::new();
         pdf.new_page(mupdf::Size::new(w, h)).map_err(e)?;

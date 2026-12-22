@@ -359,3 +359,78 @@ fn the_quick_mac_reader_works_alone() {
     let words = khervepdf_lib::engine::ocr::vision::read(&png, true).unwrap();
     assert!(words.iter().any(|w| w.text.contains("Introduction")), "{words:?}");
 }
+
+#[test]
+fn history_keeps_the_original_and_each_save() {
+    use khervepdf_lib::versions::Store;
+    let mut g = engine();
+    let dir = PathBuf::from(tmp("history"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("a.pdf");
+    std::fs::copy(root().join("tests/files/07-academic-article.pdf"), &file).unwrap();
+    let path = file.to_str().unwrap();
+    let store = Store::new(&dir.join("store"), path);
+    let id = g.open(path, "").unwrap().id;
+    let n = g.info(id).unwrap().pages.len();
+    store.keep().unwrap();
+    g.doc(id).unwrap().change("x", |d| d.insert_blank(0)).unwrap();
+    g.doc(id).unwrap().save(path, &SaveOptions::default()).unwrap();
+    store.keep().unwrap();
+    store.keep().unwrap(); // Nothing new: no third version.
+    let l = store.list();
+    assert_eq!(l.len(), 2, "{l:?}");
+    assert!(l[0].current && !l[1].current && l[0].when > l[1].when);
+    // Back to the first, and undone.
+    let old = g.open_copy(&store.read(&l[1].id).unwrap(), "", None).unwrap();
+    assert_eq!(old.pages.len(), n);
+    let now = g.restore(id, old.id).unwrap();
+    assert!(now.dirty && now.pages.len() == n);
+    assert_eq!(g.undo(id, true).unwrap().pages.len(), n + 1);
+    assert!(store.read("../../a.pdf").is_err());
+    // A locked version opens with the password of the open document.
+    let lock = SaveOptions { password: Some("test-1".into()), ..Default::default() };
+    g.doc(id).unwrap().save(path, &lock).unwrap();
+    store.keep().unwrap();
+    let locked = store.read(&store.list()[0].id).unwrap();
+    assert_eq!(g.open_copy(&locked, "", None).unwrap_err(), "PASSWORD");
+    g.open_copy(&locked, "", Some(id)).unwrap();
+    store.forget().unwrap();
+    assert_eq!(store.list().len(), 1);
+    assert!(store.list()[0].current);
+    // The original and the newest outlive the limit.
+    for i in 0..60 {
+        std::fs::write(&file, format!("%PDF-{i}")).unwrap();
+        store.keep().unwrap();
+    }
+    let l = store.list();
+    assert_eq!(l.len(), 50);
+    assert!(l[0].current && l[49].size > 100);
+}
+
+#[test]
+fn history_shows_what_git_kept() {
+    use khervepdf_lib::versions::Store;
+    let dir = PathBuf::from(tmp("gitted"));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    let r = git2::Repository::init(&dir).unwrap();
+    let who = git2::Signature::now("A", "a@example.com").unwrap();
+    let commit = |name: &str, text: &str, msg: &str| {
+        std::fs::write(dir.join(name), text).unwrap();
+        let mut i = r.index().unwrap();
+        i.add_path(std::path::Path::new(name)).unwrap();
+        i.write().unwrap();
+        let tree = r.find_tree(i.write_tree().unwrap()).unwrap();
+        let head = r.head().ok().and_then(|h| h.peel_to_commit().ok());
+        r.commit(Some("HEAD"), &who, &who, msg, &tree, &head.iter().collect::<Vec<_>>()).unwrap();
+    };
+    commit("sub/a.pdf", "one", "Update a.pdf");
+    commit("other.txt", "x", "Not about it");
+    commit("sub/a.pdf", "two", "Manual commit");
+    let store = Store::new(&dir.join("store"), dir.join("sub/a.pdf").to_str().unwrap());
+    let l = store.list();
+    let mut notes: Vec<_> = l.iter().filter_map(|v| v.note.as_deref()).collect();
+    notes.sort();
+    assert_eq!(notes, ["Manual commit", "Update a.pdf"]);
+    let first = l.iter().find(|v| v.note.as_deref() == Some("Update a.pdf")).unwrap();
+    assert_eq!(store.read(&first.id).unwrap(), b"one");
+}

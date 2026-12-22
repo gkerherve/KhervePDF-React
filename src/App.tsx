@@ -13,6 +13,7 @@ import { goTo, turned, turnPage } from './app/view.ts'
 import { stopReading } from './app/speech.ts'
 import { useCommandState } from './ui/commands.ts'
 import { Compare } from './ui/Compare.tsx'
+import { History } from './ui/History.tsx'
 import { DialogHost } from './ui/Dialogs.tsx'
 import { FindBar } from './ui/FindBar.tsx'
 import { Icon } from './ui/icons.tsx'
@@ -143,6 +144,7 @@ export default function App() {
       {reading ? <button type='button' className='leave-reading' onClick={() => setState({ reading: false })}>Leave the reading view (Esc)</button> : <StatusBar />}
       <Slideshow />
       <Compare />
+      <History />
       <DialogHost />
       {toast && <div className='toast' role='status'>{toast}</div>}
     </div>

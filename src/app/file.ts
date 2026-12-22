@@ -4,7 +4,7 @@
 // The open documents: opening, saving, closing, and every change sent to
 // the engine (`change`), which answers with the document's new state.
 import { askChoice, askText } from '../ui/Dialogs.tsx'
-import { baseName, dirName, pdf, pickOpen, pickSave, type DocInfo } from '../platform/tauri.ts'
+import { baseName, dirName, pdf, pickOpen, pickSave, type DocInfo, type Version } from '../platform/tauri.ts'
 import { currentTab, getState, NO_FIND, patchTab, setSettings, setState, tabName, toast, type Tab } from './store.ts'
 
 export const say = (e: unknown) => toast(e instanceof Error ? e.message : String(e), 8000)
@@ -54,13 +54,14 @@ export const clearRecent = () => setSettings({ recent: [] })
 
 // Opens a file in the engine, asking for its password if it has one; null
 // when that was given up.
-export async function openDoc(path: string): Promise<DocInfo | null> {
-  return busy(`Opening ${baseName(path)}…`, async () => {
+export const openDoc = (path: string) => opening(baseName(path), password => pdf('open', { path, password }))
+export async function opening(name: string, open: (password: string) => Promise<DocInfo>): Promise<DocInfo | null> {
+  return busy(`Opening ${name}…`, async () => {
     let password = ''
     for (;;) {
-      try { return await pdf('open', { path, password }) } catch (e) {
+      try { return await open(password) } catch (e) {
         if (String(e instanceof Error ? e.message : e) !== 'PASSWORD') throw e
-        const p = await askText(password ? 'That password is not right' : 'Password needed', `The password of ${baseName(path)}`, '', 'password')
+        const p = await askText(password ? 'That password is not right' : 'Password needed', `The password of ${name}`, '', 'password')
         if (p === null) return null
         password = p
       }
@@ -83,6 +84,16 @@ export async function newDoc(): Promise<void> {
   await busy('New document…', async () => addTab(await pdf('blank', { w: 595.28, h: 841.89 })))
 }
 
+// Documents with something redacted since their last save.
+export const redacted = new Set<number>()
+// The versions kept before still have what was just hidden.
+async function offerForget(path: string, locked: boolean): Promise<void> {
+  const old = (await pdf<Version[]>('versions', { path }).catch(() => [])).filter(v => !v.current)
+  if (!old.some(v => !v.id.startsWith('git:'))) return
+  const b = await askChoice('Delete the older versions?', `History still keeps versions of ${baseName(path)} ${locked ? 'without the new password' : 'with what you redacted'}. They are on this computer only.`, ['Delete Them', 'Keep Them'])
+  if (b === 0) await pdf('forget_versions', { path }).catch(say)
+}
+
 export async function saveTab(tab: Tab | null = currentTab(), as = false, options: Record<string, unknown> = {}): Promise<boolean> {
   if (!tab) return false
   await settled()
@@ -93,10 +104,13 @@ export async function saveTab(tab: Tab | null = currentTab(), as = false, option
     toast(`${baseName(path)} is open in another tab. Close it first, or choose another name.`)
     return false
   }
-  const ok = await busy(`Saving ${baseName(path)}…`, async () => { applyInfo(await pdf('save', { doc: tab.info.id, path, options })); return true })
+  const secret = !!options.password || redacted.has(tab.info.id)
+  const ok = await busy(`Saving ${baseName(path)}…`, async () => { applyInfo(await pdf('save', { doc: tab.info.id, path, options, keep: getState().settings.keepVersions })); return true })
   if (!ok) return false
   addRecent(path)
   toast(`Saved ${baseName(path)}`, 2500)
+  redacted.delete(tab.info.id)
+  if (secret) await offerForget(path, !!options.password)
   return true
 }
 

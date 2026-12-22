@@ -3,7 +3,7 @@
 //
 // Compare: which other PDF, then what the engine found (Compare.tsx shows it).
 import { askForm } from '../ui/Dialogs.tsx'
-import { pdf, pickOpen, type Compared } from '../platform/tauri.ts'
+import { pdf, pickOpen, type Compared, type DocInfo } from '../platform/tauri.ts'
 import { busy, openDoc, settled } from './file.ts'
 import { getState, setState, tabName, toast, type Tab } from './store.ts'
 
@@ -30,8 +30,12 @@ export async function startCompare(t: Tab): Promise<void> {
     if (!info) return
     other = { info, name: which === 'saved' ? 'As last saved' : path.split(/[\\/]/).pop()! }
   }
-  const { info, name } = other
-  const close = open ? null : info.id
+  await showCompare(other.info, other.name, t, !open)
+}
+
+// `mine`: opened only for this, so closed after it.
+export async function showCompare(info: DocInfo, name: string, t: Tab, mine: boolean): Promise<void> {
+  const close = mine ? info.id : null
   // The other one on the left: what this document took out of it, and added.
   const found = await busy('Comparing…', () => pdf<Compared>('compare', { doc: info.id, other: t.info.id }))
   if (!found || found.no_text) {
@@ -40,7 +44,7 @@ export async function startCompare(t: Tab): Promise<void> {
     return
   }
   const now = getState().tabs.find(x => x.info.id === t.info.id)
-  if (!now) return
+  if (!now) { if (close !== null) void pdf('close', { doc: close }); return }
   setState({ compare: { a: info, b: now.info, nameA: name, nameB: tabName(now), found, close } })
 }
 

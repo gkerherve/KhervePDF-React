@@ -118,7 +118,7 @@ const cmds: Command[] = [
 
   { id: 'compare', text: 'Compare…', icon: 'compare', tooltip: 'The words that changed between two PDFs' },
   { id: 'ocr', text: 'Recognise Text', icon: 'ocr', tooltip: 'Makes scanned pages searchable: reads their words' },
-  { id: 'git', text: 'History', icon: 'history', later: LATER },
+  { id: 'git', text: 'History', icon: 'history', tooltip: 'Earlier versions of this PDF: look at them, compare, or go back' },
   { id: 'ai', text: 'AI Assistant', icon: 'ai', later: LATER },
   { id: 'digital_sign', text: 'Digital Signature', icon: 'certificate', later: LATER },
   { id: 'kref', text: 'Add to KherveRef', icon: 'reference', later: LATER },

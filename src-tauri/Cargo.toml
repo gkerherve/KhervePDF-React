@@ -27,6 +27,8 @@ mupdf = { version = "0.8.0", default-features = false, features = ["js", "xps", 
 
 # Compares the words of two documents (Apache-2.0).
 similar = "2"
+# Reads the versions KhervePDF kept in git (never writes to a repository).
+git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

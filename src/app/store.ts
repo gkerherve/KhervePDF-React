@@ -39,6 +39,8 @@ export interface Settings {
   layout: 'single' | 'double'
   // The pages follow on without a gap between them.
   seamless: boolean
+  // Each save is kept for Tools > History.
+  keepVersions: boolean
   author: string
   autoUpdate: boolean
   lastUpdateCheck: number
@@ -67,6 +69,8 @@ export interface State {
   // Ends what `busy` tells of, when that can be stopped.
   stop: (() => void) | null
   compare: Comparison | null
+  // The document whose History is shown.
+  history: number | null
   toast: string
   update: { tag: string, url: string } | null
   settings: Settings
@@ -83,7 +87,7 @@ export const STYLES: Record<string, PenStyle> = {
 const KEY = 'kpdf.settings'
 const DEFAULTS: Settings = {
   theme: typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
-  recent: [], ribbon: 'full', side: 'pages', night: 'off', layout: 'single', seamless: false, author: '', autoUpdate: true, lastUpdateCheck: 0,
+  recent: [], ribbon: 'full', side: 'pages', night: 'off', layout: 'single', seamless: false, keepVersions: true, author: '', autoUpdate: true, lastUpdateCheck: 0,
   places: {}, styles: {}, signature: null,
 }
 function load(): Settings {
@@ -92,7 +96,7 @@ function load(): Settings {
 
 export const NO_FIND: Find = { open: false, text: '', hits: [], at: -1, busy: false }
 let state: State = {
-  tabs: [], current: -1, tool: 'select', payload: '', pickedAnnot: null, reading: false, find: NO_FIND, busy: '', stop: null, compare: null, toast: '', update: null, settings: load(),
+  tabs: [], current: -1, tool: 'select', payload: '', pickedAnnot: null, reading: false, find: NO_FIND, busy: '', stop: null, compare: null, history: null, toast: '', update: null, settings: load(),
 }
 const listeners = new Set<() => void>()
 

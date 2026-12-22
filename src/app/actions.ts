@@ -6,8 +6,9 @@ import { askChoice, askForm, askText, showInfo } from '../ui/Dialogs.tsx'
 import { showGuide } from '../ui/Guide.tsx'
 import { AboutText } from '../ui/About.tsx'
 import { baseName, openUrl, pdf, pickFolder, pickOpen, pickSave, type Field, type Meta, type OutlineItem, type Rgb } from '../platform/tauri.ts'
-import { busy, change, clearRecent, closeTab, newDoc, openDialog, openFile, saveTab, settled, stem } from './file.ts'
+import { busy, change, clearRecent, closeTab, newDoc, openDialog, openFile, redacted, saveTab, settled, stem } from './file.ts'
 import { startCompare } from './compare.ts'
+import { openHistory } from './history.ts'
 import { recognise } from './ocr.ts'
 import { printTab } from './print.ts'
 import { toggleReadAloud, isReading } from './speech.ts'
@@ -107,7 +108,7 @@ const HANDLERS: Record<string, Handler> = {
     for (const s of t.selection) await change('delete_text', { page: s.page, rects: s.rects }, t)
   },
   apply_redact: async t => {
-    if (await askChoice('Apply redactions', 'What the marks cover is removed for good, once you save.', ['Remove', 'Cancel']) === 0) await change('apply_redactions', {}, t)
+    if (await askChoice('Apply redactions', 'What the marks cover is removed for good, once you save.', ['Remove', 'Cancel']) === 0 && await change('apply_redactions', {}, t)) redacted.add(t.info.id)
   },
   highlight_fields: async t => {
     if (!t.info.has_form) { toast('This PDF has no form to fill in. Use a Text Box to write on it.'); return }
@@ -214,7 +215,7 @@ const HANDLERS: Record<string, Handler> = {
   fit_width: t => patchTab(t.info.id, { fit: 'width' }), fit_page: t => patchTab(t.info.id, { fit: 'page' }),
   two_pages: () => setSettings({ layout: getState().settings.layout === 'double' ? 'single' : 'double' }),
   seamless: () => setSettings({ seamless: !getState().settings.seamless }),
-  compare: t => startCompare(t), ocr: t => recognise(t),
+  compare: t => startCompare(t), git: t => openHistory(t), ocr: t => recognise(t),
   slideshow: () => startSlideshow(),
   read_aloud: t => toggleReadAloud(t),
 }

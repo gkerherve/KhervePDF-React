@@ -50,6 +50,8 @@ export interface Compared {
   removed: Spot[], added: Spot[], changes: { a: [number, number], b: [number, number], before: string, after: string }[],
   removed_words: number, added_words: number, no_text: boolean,
 }
+// A kept version of a file; `note` is a commit's subject, for those in git.
+export interface Version { id: string, when: number, size: number, note: string | null, current: boolean }
 export interface Meta {
   title: string, author: string, subject: string, keywords: string, creator?: string, producer?: string, format?: string,
   encryption?: string, created?: string, modified?: string,

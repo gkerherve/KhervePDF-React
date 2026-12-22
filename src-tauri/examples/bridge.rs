@@ -6,7 +6,7 @@
 //! listens on 127.0.0.1 and wants a header that another web site cannot
 //! send. It is never part of the app.
 
-use khervepdf_lib::{commands, engine, oldapp};
+use khervepdf_lib::{commands, engine, oldapp, versions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 
@@ -53,6 +53,8 @@ fn answer(mut s: TcpStream) -> std::io::Result<()> {
 
 fn main() {
     engine::start(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/fonts").into());
+    // Its own history, apart from the app's.
+    versions::start(std::env::temp_dir().join("kpdf-bridge-versions"));
     let l = TcpListener::bind("127.0.0.1:5179").expect("port 5179 is taken");
     println!("bridge ready");
     for s in l.incoming().flatten() {

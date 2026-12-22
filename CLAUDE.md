@@ -13,10 +13,11 @@ A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tau
 - `src-tauri/src/engine/`: every PDF operation. MuPDF objects never leave one thread (`engine::run`). Undo is a snapshot of the file's bytes. Coordinates are points from the top left of the page as shown.
 - `src-tauri/src/commands.rs`: the `pdf` command, one `Op` per operation. An operation that changes the document returns the new `DocInfo`, whose `rev` tells the interface to draw again.
 - `engine/compare.rs`, `engine/ocr.rs`: Compare and Recognise Text. The Mac reader (Vision) can hang system-wide: it has a time limit, then Tesseract or the quick reader.
+- `src-tauri/src/versions.rs`, `src/app/history.ts`: History. Copies of each save in the app's data folder (50 or 500 MB a document, the first always kept); git around the file is only read.
 - `src-tauri/src/quit.rs`: Cmd+Q and the Dock ask about unsaved changes.
 - `src-tauri/src/oldapp.rs`: the recent files of the Python app, brought over once; its settings are only read.
 - `src/app/`: state (`store.ts`), what each command does (`actions.ts`), files, view, print, speech, updates.
-- `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: history, AI, digital signature, KherveRef.
+- `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: AI, digital signature, KherveRef.
 - `src/viewer/`: the pages and what the mouse does on them.
 - Tauri takes file drops, so HTML drag and drop does not work in the window: use pointer events.
 

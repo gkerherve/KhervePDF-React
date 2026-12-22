@@ -9,6 +9,7 @@ use crate::engine::edit::Restyle;
 use crate::engine::ocr::SeenPage;
 use crate::engine::pages::Mark;
 use crate::engine::{Meta, OutlineItem, Res, SaveOptions, e, run};
+use crate::versions;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, to_value};
 use std::sync::Mutex;
@@ -24,7 +25,7 @@ pub enum Op {
     Info { doc: u32 },
     Undo { doc: u32 },
     Redo { doc: u32 },
-    Save { doc: u32, path: String, #[serde(default)] options: SaveOptions },
+    Save { doc: u32, path: String, #[serde(default)] options: SaveOptions, #[serde(default)] keep: bool },
     // Reading
     Text { doc: u32, page: usize },
     PlainText { doc: u32, page: usize },
@@ -72,6 +73,12 @@ pub enum Op {
     /// Reads a scanned page; AddSeen puts what was read on the pages.
     Recognize { doc: u32, page: usize },
     AddSeen { doc: u32, pages: Vec<SeenPage> },
+    /// History: the versions kept of a file. One is opened as a document of
+    /// its own; RestoreVersion puts its pages in `doc`, as one undo step.
+    Versions { path: String },
+    OpenVersion { doc: u32, path: String, version: String, #[serde(default)] password: String },
+    RestoreVersion { doc: u32, from: u32 },
+    ForgetVersions { path: String },
 }
 
 fn v<T: Serialize>(x: T) -> Res<Value> {
@@ -92,6 +99,20 @@ pub fn pdf(op: Op) -> Res<Value> {
             let png = run(move |g| g.doc(doc)?.scan(page))?;
             v(crate::engine::ocr::read(&png)?)
         }
+        // The file as it was, then as it is: the first save keeps the original.
+        Op::Save { path, keep: true, doc, options } => {
+            versions::keep(&path);
+            let to = path.clone();
+            let info = run(move |g| handle(g, Op::Save { doc, path: to, options, keep: false }))?;
+            versions::keep(&path);
+            Ok(info)
+        }
+        Op::Versions { path } => v(versions::list(&path)),
+        Op::OpenVersion { doc, path, version, password } => {
+            let bytes = versions::read(&path, &version)?;
+            v(run(move |g| g.open_copy(&bytes, &password, Some(doc)))?)
+        }
+        Op::ForgetVersions { path } => v(versions::forget(&path)?),
         op => run(move |g| handle(g, op)),
     }
 }
@@ -115,7 +136,7 @@ pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
         Op::Info { doc } => v(g.info(doc)?),
         Op::Undo { doc } => v(g.undo(doc, true)?),
         Op::Redo { doc } => v(g.undo(doc, false)?),
-        Op::Save { doc, path, options } => {
+        Op::Save { doc, path, options, .. } => {
             g.doc(doc)?.save(&path, &options)?;
             v(g.info(doc)?)
         }
@@ -175,7 +196,8 @@ pub fn handle(g: &mut crate::engine::Engine, op: Op) -> Res<Value> {
             v(crate::engine::write_atomic(std::path::Path::new(&path), out.as_bytes())?)
         }
         Op::AddSeen { doc, pages } => change!(doc, "Recognise text", |d| d.add_seen(&pages, &fonts)),
-        Op::Compare { .. } | Op::Recognize { .. } => Err("Ask `pdf` for this.".into()),
+        Op::RestoreVersion { doc, from } => v(g.restore(doc, from)?),
+        Op::Compare { .. } | Op::Recognize { .. } | Op::Versions { .. } | Op::OpenVersion { .. } | Op::ForgetVersions { .. } => Err("Ask `pdf` for this.".into()),
         Op::ImageSize { path } => {
             let bytes = std::fs::read(&path).map_err(|x| format!("Could not open {path}: {x}"))?;
             let i = mupdf::Image::from_bytes(&bytes).map_err(|_| "kPDF cannot read that picture.")?;
