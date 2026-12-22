@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "kPDF - a PDF viewer and editor"
 authors = ["Gwilherm Kerherve"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/gkerherve/KhervePDF"
+repository = "https://github.com/gkerherve/KhervePDF-React"
 edition = "2024"
 rust-version = "1.90"
 

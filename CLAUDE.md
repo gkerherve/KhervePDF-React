@@ -27,4 +27,5 @@ A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tau
 - Work on `dev`. The version is the number of commits, counted on from 96 so that the first is v97 and existing KhervePDF copies (v0.x) see it as newer. The hooks in `.githooks` keep it.
 - Commit subject: `v<N>: <type>: <what>`, under 70 characters; types feat, fix, refactor, style, docs, perf.
 - Files stay under about 1500 lines and start with the licence header.
+- A release: push, `gh workflow run build.yml --ref dev` (Windows, Linux), then `scripts/release.sh FOLDER` (gathers, builds both Mac DMGs) and again with a notes file to publish. The source is in gkerherve/KhervePDF-React, the releases in gkerherve/KhervePDF.
 - No release or push without the owner's approval. A release must keep the asset names KhervePDF's updater looks for: `KhervePDF-Setup.exe`, `KhervePDF-macOS-arm64.dmg`, `KhervePDF-macOS-x86_64.dmg`.

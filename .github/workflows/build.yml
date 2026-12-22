@@ -1,0 +1,89 @@
+# KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+# The Windows and Linux installers: tested, built, installed and started, with
+# a picture of the window. Run by hand; scripts/release.sh
+# publishes them. The Mac DMGs are built on a Mac: no macOS runner here.
+name: Installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, runner: windows-2022, bundles: nsis }
+          - { name: linux-amd64, runner: ubuntu-22.04, bundles: deb }
+          - { name: linux-arm64, runner: ubuntu-22.04-arm, bundles: deb }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, cache-on-failure: true }
+      - name: System libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libclang-dev patchelf xvfb xdotool imagemagick fonts-dejavu-core
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx vitest run
+      - run: npx tauri build --bundles ${{ matrix.bundles }}
+      - run: cargo test --release
+        working-directory: src-tauri
+      - name: Install it and start it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/kPDF/*.exe" | Where-Object Name -notlike 'unins*' | Select-Object -First 1
+          if (-not $exe) { throw 'nothing was installed' }
+          $pdf = (Resolve-Path src-tauri/tests/files/13-invoice.pdf).Path
+          $p = Start-Process $exe.FullName -ArgumentList "`"$pdf`"" -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { throw "it stopped by itself with $($p.ExitCode)" }
+          $p.Refresh(); "Running: $($exe.Name), window '$($p.MainWindowTitle)'"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$PWD/window.png")
+          if ($p.MainWindowTitle -notlike '*13-invoice.pdf*') { throw 'the PDF is not open in the window' }
+          Stop-Process $p
+      - name: Install it and start it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          D=$(ls src-tauri/target/release/bundle/deb/*.deb)
+          dpkg-deb -I "$D"; sudo apt-get install -y "./$D"
+          cat /usr/share/applications/*kPDF*.desktop
+          Xvfb :9 -screen 0 1400x940x24 & export DISPLAY=:9; sleep 2
+          EXE=$(dpkg -L "$(dpkg-deb -f "$D" Package)" | grep '^/usr/bin/')
+          "$EXE" "$PWD/src-tauri/tests/files/13-invoice.pdf" & P=$!
+          sleep 20
+          import -window root window.png
+          kill -0 $P
+          xdotool search --name '13-invoice.pdf' getwindowname
+          kill $P
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: picture-${{ matrix.name }}
+          path: window.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/deb/*.deb
+          retention-days: 7
+          if-no-files-found: error

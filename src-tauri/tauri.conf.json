@@ -84,6 +84,13 @@
         "installMode": "currentUser"
       }
     },
+    "linux": {
+      "deb": {
+        "provides": ["khervepdf"],
+        "conflicts": ["khervepdf"],
+        "replaces": ["khervepdf"]
+      }
+    },
     "publisher": "Gwilherm Kerherve",
     "shortDescription": "View, annotate and edit PDFs",
     "copyright": "Gwilherm Kerherve",
