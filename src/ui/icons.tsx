@@ -151,6 +151,8 @@ const ART: Record<string, () => ReactNode> = {
   zoom_in: () => Glass(<>{L(7, 10, 13, 10, BLUE, 1.8)}{L(10, 7, 10, 13, BLUE, 1.8)}</>), zoom_out: () => Glass(L(7, 10, 13, 10, BLUE, 1.8)), zoom_100: () => Glass(T([4, 4.5, 12, 11], '1:1', { size: 6.2, bold: true, color: BLUE })),
   fit_width: () => <>{R(5.5, 3, 13, 18, { fill: PAPER })}{L(2, 12, 22, 12, BLUE, 1.8)}{Head(2, 12, 'l')}{Head(22, 12, 'r')}</>, fit_page: () => <>{R(5.5, 3, 13, 18, { fill: PAPER })}{L(12, 5.5, 12, 18.5, BLUE, 1.8)}{Head(12, 5.3, 'u')}{Head(12, 18.7, 'd')}</>,
   two_pages: () => <>{R(2.5, 4.5, 9, 15, { fill: PAPER, r: 0.6 })}{R(12.5, 4.5, 9, 15, { fill: PAPER, r: 0.6 })}{Lines(4.8, 9, [9, 12, 15], BLUE)}{Lines(14.8, 19, [9, 12, 15], BLUE)}</>,
+  one_page: () => <>{R(6, 3.5, 12, 17, { fill: PAPER, r: 0.6 })}{Lines(8.8, 15.2, [8, 12, 16], BLUE)}</>,
+  seamless: () => <><path d='M5.5,1.5 V22.5 H18.5 V1.5' fill={PAPER} stroke={INK} strokeWidth={1.4} />{Lines(8.5, 15.5, [5, 8.5], BLUE)}{L(3, 12, 21, 12, RED, 1.3, '2 2.4')}{Lines(8.5, 15.5, [15.5, 19], BLUE)}</>,
   night: () => <path d='M15,3.5 A9,9 0 1 0 20.5,15 A7.5,7.5 0 0 1 15,3.5 z' fill={TINT} stroke={BLUE} strokeWidth={1.6} />,
   light: () => <>{C(12, 12, 4, ORANGE, 1.4, '#ffd97a')}{[0, 45, 90, 135, 180, 225, 270, 315].map(a => <g key={a} transform={`rotate(${a} 12 12)`}>{L(12, 2.5, 12, 5.3, ORANGE, 1.7)}</g>)}</>,
   ribbon_fold: () => <>{R(3, 4, 18, 6, { fill: TINT, r: 1 })}{L(12, 21, 12, 14.5, BLUE, 1.9)}{Head(12, 14, 'u')}</>,

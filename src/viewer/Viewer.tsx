@@ -33,15 +33,15 @@ interface Drag {
 }
 
 // Where each page is on the desk, in CSS pixels.
-export function layout(pages: { w: number, h: number }[], k: number, cols: number): { tops: number[], height: number } {
+export function layout(pages: { w: number, h: number }[], k: number, cols: number, gap = GAP): { tops: number[], height: number } {
   const tops: number[] = []
   let y = EDGE
   for (let i = 0; i < pages.length; i += cols) {
     const row = pages.slice(i, i + cols)
     row.forEach(() => tops.push(y))
-    y += Math.max(...row.map(p => p.h)) * k + GAP
+    y += Math.max(...row.map(p => p.h)) * k + gap
   }
-  return { tops, height: y - GAP + EDGE }
+  return { tops, height: y - gap + EDGE }
 }
 
 const contains = (r: Rect, x: number, y: number, pad = 3) => x >= r[0] - pad && x <= r[2] + pad && y >= r[1] - pad && y <= r[3] + pad
@@ -74,6 +74,9 @@ export function Viewer({ tab }: { tab: Tab }) {
   const desk = useRef<HTMLDivElement>(null)
   const tool = useStore(s => s.tool)
   const cols = useStore(s => (s.settings.layout === 'double' ? 2 : 1))
+  // Without page breaks the pages touch, as one long sheet.
+  const seamless = useStore(s => s.settings.seamless)
+  const gap = seamless ? 0 : GAP
   const night = useStore(s => s.settings.night)
   const [size, setSize] = useState<Pt>([0, 0])
   const [top, setTop] = useState(0)
@@ -88,12 +91,12 @@ export function Viewer({ tab }: { tab: Tab }) {
   const zoom = useMemo(() => {
     if (!tab.fit || !size[0]) return tab.zoom
     const wide = Math.max(...pages.map(p => p.w)) * cols
-    const z = (size[0] - 2 * EDGE - (cols - 1) * GAP) / wide / PX
+    const z = (size[0] - 2 * EDGE - (cols - 1) * gap) / wide / PX
     return clampZoom(tab.fit === 'width' ? z : Math.min(z, (size[1] - 2 * EDGE) / pages[Math.min(tab.page, pages.length - 1)].h / PX))
-  }, [tab.fit, tab.zoom, tab.page, size, pages, cols])
+  }, [tab.fit, tab.zoom, tab.page, size, pages, cols, gap])
   useEffect(() => { if (Math.abs(zoom - tab.zoom) > 1e-4) patchTab(info.id, { zoom }) }, [zoom, tab.zoom, info.id])
   const k = zoom * PX
-  const { tops } = useMemo(() => layout(pages, k, cols), [pages, k, cols])
+  const { tops } = useMemo(() => layout(pages, k, cols, gap), [pages, k, cols, gap])
 
   useLayoutEffect(() => {
     const el = desk.current!
@@ -106,32 +109,33 @@ export function Viewer({ tab }: { tab: Tab }) {
 
   // The place on the page stays when the zoom or the layout changes.
   const spot = useRef<{ page: number, y: number }>({ page: tab.page, y: 0 })
-  const now = useRef({ tops, k, pages })
-  now.current = { tops, k, pages }
+  const now = useRef({ tops, k, pages, gap, cols })
+  now.current = { tops, k, pages, gap, cols }
   useLayoutEffect(() => {
     const el = desk.current!
     if (!size[0]) return
     const p = Math.min(spot.current.page, pages.length - 1)
-    el.scrollTop = tops[p] - GAP + spot.current.y * k
-  }, [k, cols, size[0] > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+    el.scrollTop = tops[p] - gap + spot.current.y * k
+  }, [k, cols, gap, size[0] > 0]) // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = useCallback(() => {
     const el = desk.current!
-    const { tops, k } = now.current
-    const at = (y: number) => { let p = 0; while (p + 1 < tops.length && tops[p + 1] <= y) p++; return p }
-    const p = at(el.scrollTop + GAP)
-    spot.current = { page: p, y: (el.scrollTop - tops[p] + GAP) / k }
+    const { tops, k, gap, cols } = now.current
+    // The first page of the row at a height.
+    const at = (y: number) => { let p = 0; while (p + cols < tops.length && tops[p + cols] <= y) p += cols; return p }
+    const p = at(el.scrollTop + gap)
+    spot.current = { page: p, y: (el.scrollTop - tops[p] + gap) / k }
     setTop(el.scrollTop)
     let page = at(el.scrollTop + el.clientHeight / 3)
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) page = Math.max(page, at(el.scrollTop + el.clientHeight - 60))
     const t = getState().tabs.find(t => t.info.id === info.id)
-    if (t && t.page !== page) patchTab(info.id, { page })
+    if (t && Math.floor(t.page / cols) !== page / cols) patchTab(info.id, { page })
   }, [info.id])
   useEffect(() => {
     const go = (e: Event) => {
       const { page, y } = (e as CustomEvent<Go>).detail
-      const { tops, k } = now.current
+      const { tops, k, gap } = now.current
       const el = desk.current
-      if (el && tops[page] !== undefined) el.scrollTop = tops[page] - GAP + (y === undefined ? 0 : Math.max(0, y * k - el.clientHeight / 4))
+      if (el && tops[page] !== undefined) el.scrollTop = tops[page] - gap + (y === undefined ? 0 : Math.max(0, y * k - el.clientHeight / 4))
     }
     window.addEventListener(GO_EVENT, go)
     return () => window.removeEventListener(GO_EVENT, go)
@@ -432,11 +436,11 @@ export function Viewer({ tab }: { tab: Tab }) {
   const rows = []
   for (let i = 0; i < pages.length; i += cols) rows.push(pages.slice(i, i + cols).map((_, j) => i + j))
   return (
-    <div ref={desk} className={`desk tool-${tool} night-${night}`} tabIndex={-1} onScroll={onScroll} onPointerDown={e => { void down(e) }} onPointerMove={e => { void move(e) }}
+    <div ref={desk} className={`desk tool-${tool} night-${night}${seamless ? ' seamless' : ''}`} tabIndex={-1} onScroll={onScroll} onPointerDown={e => { void down(e) }} onPointerMove={e => { void move(e) }}
       onPointerUp={e => { void up(e) }} onPointerCancel={() => { drag.current = null; setLive(null) }} onDoubleClick={e => { void dbl(e) }}>
-      <div className='sheets' style={{ padding: `${EDGE}px ${EDGE}px`, gap: GAP }}>
+      <div className='sheets' style={{ padding: `${EDGE}px ${EDGE}px`, gap }}>
         {rows.map(row => (
-          <div className='row' key={row[0]} style={{ gap: GAP }}>
+          <div className='row' key={row[0]} style={{ gap }}>
             {row.map(i => (
               <PageView key={i} tab={tab} page={i} k={k} near={isNear(i)} live={live?.page === i ? live : null}>
                 {edit?.page === i && <TextEditor handle={editor} start={edit} k={k} onKeep={v => { void keep(v) }} onCancel={() => setEdit(null)}

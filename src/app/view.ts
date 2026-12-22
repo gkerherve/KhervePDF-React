@@ -20,6 +20,15 @@ export function goTo(page: number, y?: number): void {
   patchTab(t.info.id, { page: p })
   requestAnimationFrame(() => window.dispatchEvent(new CustomEvent<Go>(GO_EVENT, { detail: { page: p, y } })))
 }
+// The page a turn forward (1) or back (-1) leads to: the next page, or
+// the first of the next pair when two are side by side.
+export const turned = (page: number, by: number, cols: number) => (Math.floor(page / cols) + by) * cols
+export const across = () => (getState().settings.layout === 'double' ? 2 : 1)
+export function turnPage(by: number): void {
+  const t = currentTab()
+  const to = t ? turned(t.page, by, across()) : -1
+  if (t && to >= 0 && to < t.info.pages.length) goTo(to)
+}
 export const startSlideshow = () => window.dispatchEvent(new Event(SHOW_EVENT))
 
 export const clampZoom = (z: number) => Math.max(0.1, Math.min(8, z))

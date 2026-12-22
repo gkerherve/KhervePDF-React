@@ -103,6 +103,7 @@ const cmds: Command[] = [
   { id: 'fit_width', text: 'Fit &Width', icon: 'fit_width', shortcut: 'Ctrl+1', checkable: true },
   { id: 'fit_page', text: 'Fit &Page', icon: 'fit_page', shortcut: 'Ctrl+2', checkable: true },
   { id: 'two_pages', text: 'Two Pages', icon: 'two_pages', checkable: true, tooltip: 'Pages side by side' },
+  { id: 'seamless', text: 'No Page Breaks', icon: 'seamless', checkable: true, tooltip: 'One continuous sheet, with no gap between the pages' },
   { id: 'night', text: 'Night Reading', icon: 'night', popup: 'instant', menu: ['night_off', 'night_dark', 'night_invert', 'night_sepia'], tooltip: 'Colours that are easier on the eyes; the PDF stays as it is' },
   { id: 'night_off', text: 'Off', checkable: true, group: 'night' },
   { id: 'night_dark', text: 'Soft Dark', checkable: true, group: 'night' },
@@ -165,7 +166,7 @@ export const RIBBON_TABS: RibbonTab[] = [
   { name: 'View', groups: [
     { label: 'Show', large: ['reading', 'slideshow', 'ribbon_fold'] },
     { label: 'Panels', large: ['side_pages', 'side_outline', 'comments'] },
-    { label: 'Zoom', large: ['fit_width', 'fit_page', 'two_pages'], rows: [['zoom_in'], ['zoom_out'], ['zoom_100']], text: true },
+    { label: 'Zoom', large: ['fit_width', 'fit_page', 'two_pages', 'seamless'], rows: [['zoom_in'], ['zoom_out'], ['zoom_100']], text: true },
     { label: 'Reading', large: ['night', 'read_aloud'] },
     { label: 'Theme', large: ['theme_light', 'theme_dark'] },
   ] },

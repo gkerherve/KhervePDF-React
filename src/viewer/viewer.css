@@ -9,6 +9,10 @@
 .page-failed { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; color: #a3211a; text-align: center; }
 .reading .desk { background: #3b3b3b; }
 
+/* No page breaks: no shadow, and a hair of paper over the joins. */
+.seamless .page { box-shadow: 0 0 0 1px #fff; }
+.seamless.night-invert .page { box-shadow: 0 0 0 1px #000; } .seamless.night-dark .page { box-shadow: 0 0 0 1px #1f1f1f; } .seamless.night-sepia .page { box-shadow: none; }
+
 /* Night reading changes only how the page looks here. */
 .night-invert .page canvas { filter: invert(1); }
 .night-dark .page canvas { filter: invert(.88) hue-rotate(180deg); }
@@ -95,6 +99,7 @@
 .sb-page button:hover:enabled, .sb-zoom button:hover { background: var(--hover-blue); } .sb-page button:disabled { opacity: .35; } .sb-zoom .sb-pct { min-width: 44px; font-size: 12px; } .sb-zoom input { width: 90px; accent-color: var(--kpdf-accent); }
 .sb-page input { height: 19px; min-width: 32px; padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; background: var(--base); color: var(--text); font: inherit; text-align: center; } .sb-tool { color: var(--text-muted); }
 .ribbon.rb-folded { height: 30px; } .rb-fold { width: 28px; align-self: center; height: 22px; margin-right: 6px; display: grid; place-items: center; border: none; border-radius: 4px; background: transparent; color: var(--chevron); } .rb-fold:hover { background: var(--hover-blue); }
+.sb-view { display: flex; flex: none; gap: 2px; } .sb-view button { display: grid; place-items: center; width: 24px; height: 20px; padding: 0; border: none; border-radius: 3px; background: transparent; color: inherit; } .sb-view button:hover { background: var(--hover-blue); } .sb-view button[aria-pressed='true'] { background: var(--pressed-blue); } .sb-view i { width: 1px; margin: 3px 3px; background: var(--border); }
 .rb-style { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 6px 8px; font-size: 12px; } .rb-style-row { display: flex; align-items: center; gap: 6px; } .rb-style label { display: flex; align-items: center; gap: 4px; } .rb-style select { height: 22px; border: 1px solid var(--border); border-radius: 3px; background: var(--base); color: var(--text); font-size: 12px; }
 .rb-style input[type=color] { width: 26px; height: 20px; padding: 1px; border: 1px solid var(--border); border-radius: 3px; background: var(--base); } .rb-swatch { width: 19px; height: 19px; padding: 0; border: 1px solid rgba(0, 0, 0, .3); border-radius: 50%; } .rb-swatch.on { outline: 2px solid var(--kpdf-accent-hi); outline-offset: 1px; }
 .tb-btn:disabled { opacity: .4; } .tb-btn:disabled:hover { background: transparent; } .tb-update { height: 24px; margin-right: 8px; padding: 0 10px; border: none; border-radius: 12px; background: #fff; color: #8e1f1f; font-size: 12px; font-weight: 600; }

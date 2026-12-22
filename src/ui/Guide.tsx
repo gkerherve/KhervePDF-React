@@ -16,6 +16,7 @@ const HOW: [string, string][] = [
   ['Fill in a form', 'Click a field on the page and type. Flatten makes the answers permanent.'],
   ['Remove something for good', 'Edit ▸ Redact, drag over it, then Apply Redactions and save. Cover only hides it.'],
   ['Reorder pages', 'Drag them in the Pages panel. Ctrl or Shift picks several, for Delete, Rotate and Extract.'],
+  ['Read in two columns', 'At the right of the status bar: one page across, two pages across, and No Page Breaks, which joins the pages into one continuous sheet.'],
   ['See only the document', 'The arrow at the right of the tabs hides the ribbon. View ▸ Reading View hides everything; Esc comes back.'],
 ]
 

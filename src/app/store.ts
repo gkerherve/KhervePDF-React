@@ -37,6 +37,8 @@ export interface Settings {
   side: Side
   night: 'off' | 'invert' | 'dark' | 'sepia'
   layout: 'single' | 'double'
+  // The pages follow on without a gap between them.
+  seamless: boolean
   author: string
   autoUpdate: boolean
   lastUpdateCheck: number
@@ -75,7 +77,7 @@ export const STYLES: Record<string, PenStyle> = {
 const KEY = 'kpdf.settings'
 const DEFAULTS: Settings = {
   theme: typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
-  recent: [], ribbon: 'full', side: 'pages', night: 'off', layout: 'single', author: '', autoUpdate: true, lastUpdateCheck: 0,
+  recent: [], ribbon: 'full', side: 'pages', night: 'off', layout: 'single', seamless: false, author: '', autoUpdate: true, lastUpdateCheck: 0,
   places: {}, styles: {}, signature: null,
 }
 function load(): Settings {

@@ -8,12 +8,13 @@ import { useEffect, useState } from 'react'
 import { runAction } from './app/actions.ts'
 import { closeTab } from './app/file.ts'
 import { commandForKey, editorOwns } from './app/shortcuts.ts'
-import { currentTab, NO_FIND, patchTab, setState, tabName, useStore, getState } from './app/store.ts'
-import { goTo } from './app/view.ts'
+import { currentTab, NO_FIND, patchTab, setSettings, setState, tabName, useStore, getState } from './app/store.ts'
+import { goTo, turned, turnPage } from './app/view.ts'
 import { stopReading } from './app/speech.ts'
 import { useCommandState } from './ui/commands.ts'
 import { DialogHost } from './ui/Dialogs.tsx'
 import { FindBar } from './ui/FindBar.tsx'
+import { Icon } from './ui/icons.tsx'
 import { RecentButton } from './ui/RecentButton.tsx'
 import { Ribbon } from './ui/Ribbon.tsx'
 import { SidePanel } from './ui/SidePanel.tsx'
@@ -41,16 +42,34 @@ function DocTabs() {
   )
 }
 
+// One page or two across, and whether the pages join up.
+function ViewButtons() {
+  const layout = useStore(s => s.settings.layout)
+  const seamless = useStore(s => s.settings.seamless)
+  const button = (icon: string, label: string, on: boolean, go: () => void) => (
+    <button type='button' title={label} aria-label={label} aria-pressed={on} onClick={go}><Icon name={icon} size={16} /></button>
+  )
+  return (
+    <span className='sb-view'>
+      {button('one_page', 'One page across', layout === 'single', () => setSettings({ layout: 'single' }))}
+      {button('two_pages', 'Two pages across', layout === 'double', () => setSettings({ layout: 'double' }))}
+      <i />
+      {button('seamless', 'No page breaks: one continuous sheet', seamless, () => setSettings({ seamless: !seamless }))}
+    </span>
+  )
+}
+
 function PageBox() {
   const tab = useStore(currentTab)!
   const [typed, setTyped] = useState<string | null>(null)
   const n = tab.info.pages.length
+  const cols = useStore(s => (s.settings.layout === 'double' ? 2 : 1))
   return (
     <span className='sb-page'>
-      <button type='button' title='The page before' aria-label='Previous page' disabled={tab.page === 0} onClick={() => goTo(tab.page - 1)}>‹</button>
+      <button type='button' title='The page before' aria-label='Previous page' disabled={turned(tab.page, -1, cols) < 0} onClick={() => turnPage(-1)}>‹</button>
       Page <input value={typed ?? tab.page + 1} aria-label='Page' style={{ width: `${String(n).length + 2}ch` }} onFocus={e => e.target.select()} onChange={e => setTyped(e.target.value)} onBlur={() => setTyped(null)}
         onKeyDown={e => { if (e.key === 'Enter') { const p = parseInt(typed ?? '', 10); if (p) goTo(p - 1); e.currentTarget.blur() } }} /> of {n}
-      <button type='button' title='The next page' aria-label='Next page' disabled={tab.page === n - 1} onClick={() => goTo(tab.page + 1)}>›</button>
+      <button type='button' title='The next page' aria-label='Next page' disabled={turned(tab.page, 1, cols) >= n} onClick={() => turnPage(1)}>›</button>
     </span>
   )
 }
@@ -65,6 +84,7 @@ function StatusBar() {
       <RecentButton />
       <span className='sb-path' title={tab?.info.path ?? ''}>{busy || (tab ? tab.info.path ?? 'Not saved yet' : '')}</span>
       {tab && <><span className='sb-tool' title={c?.tooltip}>{c ? c.ribbon ?? shortText(c.text) : ''}</span><PageBox />
+        <ViewButtons />
         <span className='sb-zoom'>
           <button type='button' title='Zoom out' aria-label='Zoom out' onClick={() => { void runAction('zoom_out') }}>−</button>
           <input type='range' min={-1} max={1} step={0.01} aria-label='Zoom' value={Math.log(tab.zoom) / Math.log(8)} onChange={e => patchTab(tab.info.id, { zoom: 8 ** +e.target.value, fit: null })} />
@@ -101,7 +121,7 @@ export default function App() {
       }
       const desk = document.querySelector('.desk')
       const by: Record<string, () => void> = {
-        ArrowRight: () => goTo(t.page + 1), ArrowLeft: () => goTo(t.page - 1), Home: () => goTo(0), End: () => goTo(1e9),
+        ArrowRight: () => turnPage(1), ArrowLeft: () => turnPage(-1), Home: () => goTo(0), End: () => goTo(1e9),
         PageDown: () => desk?.scrollBy(0, desk.clientHeight * 0.9), PageUp: () => desk?.scrollBy(0, -desk.clientHeight * 0.9),
         ' ': () => desk?.scrollBy(0, desk.clientHeight * (e.shiftKey ? -0.9 : 0.9)), ArrowDown: () => desk?.scrollBy(0, 60), ArrowUp: () => desk?.scrollBy(0, -60),
       }

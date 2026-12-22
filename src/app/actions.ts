@@ -211,6 +211,7 @@ const HANDLERS: Record<string, Handler> = {
   zoom_100: t => patchTab(t.info.id, { zoom: 1, fit: null }),
   fit_width: t => patchTab(t.info.id, { fit: 'width' }), fit_page: t => patchTab(t.info.id, { fit: 'page' }),
   two_pages: () => setSettings({ layout: getState().settings.layout === 'double' ? 'single' : 'double' }),
+  seamless: () => setSettings({ seamless: !getState().settings.seamless }),
   slideshow: () => startSlideshow(),
   read_aloud: t => toggleReadAloud(t),
 }
@@ -262,6 +263,7 @@ export function liveChecked(id: string): boolean | undefined {
     case 'fit_width': return t?.fit === 'width'
     case 'fit_page': return t?.fit === 'page'
     case 'two_pages': return s.settings.layout === 'double'
+    case 'seamless': return s.settings.seamless
     case 'reading': return s.reading
     case 'auto_update': return s.settings.autoUpdate
     case 'read_aloud': return isReading()
