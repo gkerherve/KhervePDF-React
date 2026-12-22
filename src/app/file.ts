@@ -1,0 +1,135 @@
+// KhervePDF-React — kPDF, a PDF viewer and editor (Rust + React).
+// Copyright (C) 2026 Gwilherm Kerherve. GPL-3.0-or-later: see LICENSE.
+//
+// The open documents: opening, saving, closing, and every change sent to
+// the engine (`change`), which answers with the document's new state.
+import { askChoice, askText } from '../ui/Dialogs.tsx'
+import { baseName, dirName, pdf, pickOpen, pickSave, type DocInfo } from '../platform/tauri.ts'
+import { currentTab, getState, NO_FIND, patchTab, setSettings, setState, tabName, toast, type Tab } from './store.ts'
+
+export const say = (e: unknown) => toast(e instanceof Error ? e.message : String(e), 8000)
+
+function applyInfo(info: DocInfo): void {
+  const t = getState().tabs.find(t => t.info.id === info.id)
+  if (!t) return
+  const last = info.pages.length - 1
+  patchTab(info.id, {
+    info, selection: [], page: Math.min(t.page, last), picked: t.picked.filter(p => p <= last),
+  })
+}
+
+// One change at a time, in the order they were asked for.
+let chain: Promise<unknown> = Promise.resolve()
+export function change(op: string, args: Record<string, unknown> = {}, tab: Tab | null = currentTab()): Promise<boolean> {
+  if (!tab) return Promise.resolve(false)
+  const run = chain.then(async () => {
+    try { applyInfo(await pdf(op, { doc: tab.info.id, ...args })); return true } catch (e) { say(e); return false }
+  })
+  chain = run
+  return run
+}
+export const settled = () => chain
+
+// Something that takes a while: the status bar says what.
+export async function busy<T>(what: string, f: () => Promise<T>): Promise<T | null> {
+  setState({ busy: what })
+  try { return await f() } catch (e) { say(e); return null } finally { setState({ busy: '' }) }
+}
+
+function addTab(info: DocInfo): void {
+  const s = getState()
+  const place = info.path ? s.settings.places[info.path] : undefined
+  const tab: Tab = {
+    info, zoom: place?.zoom ?? 1, fit: place ? place.fit : 'width', page: Math.min(place?.page ?? 0, info.pages.length - 1),
+    picked: [], selection: [], annot: null, picture: null,
+  }
+  setState({ tabs: [...s.tabs, tab], current: s.tabs.length, find: NO_FIND })
+  if (info.path) addRecent(info.path)
+}
+
+function addRecent(path: string): void {
+  setSettings({ recent: [path, ...getState().settings.recent.filter(p => p !== path)].slice(0, 20) })
+}
+export const clearRecent = () => setSettings({ recent: [] })
+
+export async function openFile(path: string): Promise<void> {
+  const at = getState().tabs.findIndex(t => t.info.path === path)
+  if (at >= 0) { setState({ current: at, find: NO_FIND }); return }
+  await busy(`Opening ${baseName(path)}…`, async () => {
+    let password = ''
+    for (;;) {
+      try { addTab(await pdf('open', { path, password })); return } catch (e) {
+        if (String(e) !== 'PASSWORD') throw e
+        const p = await askText(password ? 'That password is not right' : 'Password needed', `The password of ${baseName(path)}`, '', 'password')
+        if (p === null) return
+        password = p
+      }
+    }
+  })
+}
+
+export async function openDialog(): Promise<void> {
+  for (const p of await pickOpen('any', true)) await openFile(p)
+}
+
+export async function newDoc(): Promise<void> {
+  await busy('New document…', async () => addTab(await pdf('blank', { w: 595.28, h: 841.89 })))
+}
+
+export async function saveTab(tab: Tab | null = currentTab(), as = false, options: Record<string, unknown> = {}): Promise<boolean> {
+  if (!tab) return false
+  await settled()
+  let path = tab.info.path
+  if (!path || as) path = await pickSave(tab.info.path ?? 'Untitled.pdf')
+  if (!path) return false
+  if (getState().tabs.some(t => t.info.id !== tab.info.id && t.info.path === path)) {
+    toast(`${baseName(path)} is open in another tab. Close it first, or choose another name.`)
+    return false
+  }
+  const ok = await busy(`Saving ${baseName(path)}…`, async () => { applyInfo(await pdf('save', { doc: tab.info.id, path, options })); return true })
+  if (!ok) return false
+  addRecent(path)
+  toast(`Saved ${baseName(path)}`, 2500)
+  return true
+}
+
+// Asks about unsaved changes; false keeps the document open.
+export async function mayClose(tab: Tab): Promise<boolean> {
+  await settled()
+  const now = getState().tabs.find(t => t.info.id === tab.info.id)
+  if (!now?.info.dirty) return true
+  const b = await askChoice('Save the changes?', `“${tabName(now)}” has changes that are not saved.`, ['Save', 'Don’t Save', 'Cancel'])
+  return b === 0 ? saveTab(now) : b === 1
+}
+
+export function rememberPlace(tab: Tab): void {
+  if (!tab.info.path) return
+  const places = { ...getState().settings.places }
+  delete places[tab.info.path]
+  const kept = Object.entries(places).slice(-199)
+  setSettings({ places: { ...Object.fromEntries(kept), [tab.info.path]: { page: tab.page, zoom: tab.zoom, fit: tab.fit } } })
+}
+
+export async function closeTab(tab: Tab | null = currentTab()): Promise<void> {
+  if (!tab || !(await mayClose(tab))) return
+  const now = getState().tabs.find(t => t.info.id === tab.info.id)
+  if (!now) return
+  rememberPlace(now)
+  const s = getState()
+  const at = s.tabs.indexOf(now)
+  const tabs = s.tabs.filter(t => t !== now)
+  setState({ tabs, current: Math.min(at < s.current ? s.current - 1 : s.current, tabs.length - 1), find: NO_FIND })
+  await pdf('close', { doc: now.info.id }).catch(() => {})
+}
+
+export async function mayQuit(): Promise<boolean> {
+  for (const t of getState().tabs) {
+    if (!(await mayClose(t))) return false
+    const now = getState().tabs.find(x => x.info.id === t.info.id)
+    if (now) rememberPlace(now)
+  }
+  return true
+}
+
+export const stem = (t: Tab) => tabName(t).replace(/\.pdf$/i, '')
+export const folder = (t: Tab) => dirName(t.info.path)

@@ -1,0 +1,443 @@
+/* KhervePDF-React — the ribbon's look, copied from kTeX (KherveTeX-React
+   src/ui/ribbon.css), itself Word's ribbon as KherveTeX's ribbon.py drew it. */
+
+.ribbon {
+  position: relative;
+  flex: none;
+  height: 130px;
+  box-sizing: border-box;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.rb-bar {
+  display: flex;
+  align-items: stretch;
+  height: 29px;
+}
+
+.rb-bar-fill { flex: 1 1 0; }
+
+/* Word: flat text tabs, no boxes; the open tab is bold with a short
+   coloured bar under it. */
+.rb-tabs {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rb-tab {
+  flex: none;
+  margin: 0 1px;
+  padding: 7px 11px 5px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  cursor: default;
+}
+
+/* Closed up when the tabs do not all fit (Ribbon.tsx TabBar): 8 px less
+   a tab, then 14 px less and a hair smaller - never closer than 10 px
+   between two names (the scroll arrows come before that). */
+.rb-tabs-c1 .rb-tab { margin: 0; padding-left: 8px; padding-right: 8px; }
+.rb-tabs-c2 .rb-tab { margin: 0; padding-left: 5px; padding-right: 5px; font-size: 12.5px; }
+
+.rb-tab:hover { background: var(--hover-blue); }
+
+.rb-tab.on {
+  font-weight: 600;
+  border-bottom: 3px solid var(--word-blue);
+  border-radius: 4px 4px 0 0;
+  padding-bottom: 2px;
+}
+
+.rb-tab.on:hover { background: transparent; }
+:root[data-theme='dark'] .rb-tab.on { border-bottom-color: var(--kpdf-accent-hi); }
+
+.rb-tab.ctx { color: var(--kpdf-accent-text); }
+
+/* A bold twin reserves the width, so opening a tab does not shift the
+   others along. */
+.rb-tab-text { display: inline-flex; flex-direction: column; align-items: center; }
+
+.rb-tab-text::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.rb-tab-scroll {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.rb-tab-scroll button {
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.rb-tab-scroll button:hover { color: var(--text); }
+
+.rb-corner {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 4px;
+}
+
+.rb-corner-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--hairline);
+}
+
+.rb-body {
+  display: flex;
+  height: 100px;
+  box-sizing: border-box;
+  padding: 3px 4px 0;
+}
+
+.rb-group {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding: 0 5px 1px;
+}
+
+.rb-group-body {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 76px;
+}
+
+.rb-caption {
+  margin-top: auto;
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--placeholder);
+}
+
+.rb-sep {
+  flex: none;
+  width: 1px;
+  margin: 3px 0 6px;
+  background: var(--hairline);
+}
+
+/* ----- buttons: only a soft fill on hover or when on ----- */
+
+.rb-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: default;
+}
+
+.rb-btn:hover { background: var(--hover-blue); }
+
+.rb-btn:active,
+.rb-btn.on { background: var(--pressed-blue); }
+
+.rb-btn:focus-visible { outline: 1px solid var(--word-blue); outline-offset: -1px; }
+
+.rb-btn .kicon { flex: none; display: block; }
+
+.rb-big {
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 52px;
+  height: 76px;
+  /* Qt's TextUnderIcon size hint: the label plus ~9 px a side. */
+  padding: 2px 9px 1px;
+}
+
+.rb-icon32 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 32px;
+}
+
+.rb-label {
+  margin-top: 6px;
+  line-height: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.rb-chevron { display: block; color: var(--chevron); }
+
+/* The ▾ of a large drop-down button: right under its label, so a label
+   on two lines pushes it down instead of running into it. */
+.rb-chevron-under {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* Qt's MenuButtonPopup: the command, with a drop-down strip at its right
+   edge; Qt centres the icon and label over the whole button. */
+.rb-split {
+  position: relative;
+  display: inline-flex;
+  border-radius: 4px;
+}
+
+.rb-split:hover { background: var(--hover-blue); }
+.rb-split.open { background: var(--pressed-blue); }
+
+.rb-split > .rb-big {
+  min-width: 54px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.rb-split > .rb-big:hover { background: transparent; }
+.rb-split > .rb-big:active { background: var(--pressed-blue); }
+
+.rb-split-arrow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  justify-content: center;
+  width: 14px;
+  height: 76px;
+  padding: 0;
+}
+
+.rb-split-arrow:hover { background: var(--hover-blue); }
+
+.rb-small {
+  height: 24px;
+  gap: 3px;
+}
+
+.rb-small:not(.rb-text) {
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+
+/* Qt's TextBesideIcon size hint leaves room after the label. */
+.rb-text { padding-right: 16px; white-space: nowrap; }
+
+.rb-icon-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.rb-icon-row {
+  display: flex;
+  align-items: center;
+}
+
+.rb-text-rows {
+  display: grid;
+  grid-auto-columns: max-content;
+  align-content: stretch;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+/* ----- Font size: Qt's editable QComboBox ----- */
+
+.rb-combo {
+  display: inline-flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 40px;
+  height: 20px;
+  margin-right: 2px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--base);
+}
+
+.rb-combo:hover,
+.rb-combo:focus-within { border-color: var(--accent); }
+
+.rb-combo input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 0 4px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.rb-combo-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--midlight);
+  background: transparent;
+  color: var(--chevron);
+}
+
+/* Word's small split buttons (Bullets ▾, Shading ▾). */
+.rb-split-small { display: inline-flex; align-items: stretch; }
+.rb-split-arrow-small { width: 11px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.rb-split-arrow-small svg { width: 8px; height: 8px; }
+
+/* Word's Search box in the tab bar: tools and where they live. */
+.rb-search { position: relative; display: flex; align-items: center; margin: 0 8px; }
+.rb-search-glass { position: absolute; left: 7px; color: #666; pointer-events: none; }
+.rb-search input {
+  width: 150px; height: 22px; box-sizing: border-box; padding: 0 8px 0 24px;
+  border: 1px solid var(--border); border-radius: 11px; background: var(--base); color: var(--text); font: inherit; font-size: 12px;
+}
+.rb-search input:focus { outline: none; border-color: var(--kpdf-accent); width: 260px; }
+.rb-search-list {
+  position: absolute; top: 26px; right: 0; width: 420px; max-height: 420px; overflow-y: auto; z-index: 1000;
+  background: var(--base); color: var(--text); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 4px 0;
+}
+.rb-search-hit { display: flex; align-items: center; gap: 8px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; }
+.rb-search-hit.on { background: var(--kpdf-hover); }
+.rb-search-icon { width: 18px; height: 18px; flex: none; display: flex; }
+.rb-search-label { flex: none; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-search-where { flex: 1; text-align: right; color: var(--text-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-search-none { padding: 6px 10px; color: #888; font-size: 12px; }
+@keyframes rb-flash { 0%, 60% { background: #fff1b8; box-shadow: 0 0 0 2px #f5c542 inset; } 100% { background: transparent; box-shadow: none; } }
+.rb-group.rb-flash { animation: rb-flash 1.6s ease-out; border-radius: 4px; }
+
+/* Folded (double-click a tab), as Word: only the tab names, none marked
+   open; a line under the bar separates it from the page. */
+.ribbon.rb-folded .rb-tab.on { font-weight: 400; border-bottom-color: transparent; }
+.ribbon.rb-folded .rb-tab.on:hover { background: var(--hover-blue); }
+.ribbon.rb-folded { height: auto; border-bottom: 1px solid #d6d6d6; }
+
+.ribbon.rb-folded .rb-bar { padding-left: 10px; }
+
+/* Preferences ▸ View ▸ Show group titles off; Accessibility ▸ Larger controls. */
+.ribbon.rb-no-titles .rb-caption { display: none; }
+body.kt-larger-controls .ribbon { zoom: 1.18; }
+
+/* Header & Footer ▸ Options: Word's check boxes; Position's boxes. */
+.rb-check { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; font-size: 12px; white-space: nowrap; cursor: default; }
+.rb-check input { margin: 0; }
+.rb-hffield .rb-parafield-label { min-width: 118px; }
+.rb-btn:disabled { opacity: 0.45; pointer-events: none; }
+
+/* Menus with big pictures (Layout ▸ Margins): the name, and its details
+   under it in grey, as Word's. */
+.qmenu-text.qmenu-two { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.qmenu-two .qmenu-sub { font-size: 11px; color: #6b6b6b; white-space: nowrap; }
+
+/* ----- a narrow window: groups shrink in steps (fitGroups in Ribbon.tsx) ----- */
+
+/* Narrower still than every group folded: the ribbon scrolls sideways. */
+.rb-body { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.rb-large { display: contents; }
+.rb-label-1 { display: none; }
+.rb-collapsed { display: none; }
+
+/* 1: big buttons become small ones with their label, three high. */
+.rb-group[data-level] > .rb-group-body > .rb-large {
+  display: grid;
+  grid-template-rows: repeat(3, 24px);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-content: center;
+  gap: 2px;
+  height: 100%;
+}
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-big {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 3px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px 0 3px;
+}
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-split > .rb-big { padding-right: 16px; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-icon32 { height: 18px; min-width: 18px; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-icon32 svg { width: 18px; height: 18px; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-label { display: none; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-label-1 { display: inline; white-space: nowrap; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-split-arrow { height: 24px; }
+.rb-group[data-level] > .rb-group-body > .rb-large .rb-chevron-under { position: static; transform: none; margin-left: 2px; }
+
+/* 2: icons only. */
+.rb-group[data-level="2"] > .rb-group-body > .rb-large .rb-label-1,
+.rb-group[data-level="2"] > .rb-group-body .rb-text > span:not(.beta-tag) { display: none; }
+.rb-group[data-level="2"] > .rb-group-body > .rb-large .rb-big { padding: 0 3px; }
+.rb-group[data-level="2"] > .rb-group-body > .rb-large .rb-split > .rb-big { padding-right: 14px; }
+.rb-group[data-level="2"] > .rb-group-body .rb-text { padding-right: 3px; }
+
+/* 3: one button with the group's name; it drops the whole group down. */
+.rb-group[data-level="3"] > .rb-group-body { display: none; }
+.rb-group[data-level="3"] > .rb-collapsed { display: inline-flex; }
+.rb-group[data-level="3"] > .rb-caption { display: none; }
+.rb-collapsed .rb-label { margin-top: 6px; }
+
+.rb-drop {
+  position: fixed;
+  z-index: 50;
+  padding: 3px 4px 0;
+  background: var(--chrome);
+  border: 1px solid #c8c8c8;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.rb-drop .rb-group { height: 93px; }
+.rb-collapsed-l2 { display: inline-flex; align-items: center; gap: 3px; }
+
+
+/* Kernel ▸ Python: which Python runs the cells, and why that one. */
+/* Not ported yet: greyed, still hoverable so the tooltip says when it comes. */
+/* Soft grey icons, in one place: the ribbon's ink is a lighter grey and the
+   colours are mostly drained, keeping a hint of each as an accent. A hovered,
+   pressed or checked button gets its full colour back. kTeX's ink (#424242)
+   is the family's base; this is a step lighter. */
+.ribbon { --icon-ink: #6b7075; --icon-blue: #5d7493; }
+:root[data-theme='dark'] .ribbon { --icon-ink: #b3b7bc; --icon-blue: #8fa6c3; }
+.ribbon .kicon { filter: saturate(.4); transition: filter .12s; }
+.ribbon .rb-btn:hover, .ribbon .rb-btn:active, .ribbon .rb-btn.on,
+.ribbon .rb-split:hover, .ribbon .rb-split.open { --icon-ink: #424242; --icon-blue: #2b579a; }
+:root[data-theme='dark'] .ribbon .rb-btn:hover, :root[data-theme='dark'] .ribbon .rb-btn:active,
+:root[data-theme='dark'] .ribbon .rb-btn.on, :root[data-theme='dark'] .ribbon .rb-split:hover,
+:root[data-theme='dark'] .ribbon .rb-split.open { --icon-ink: #d6d6d6; --icon-blue: #7aa7e8; }
+.ribbon .rb-btn:hover .kicon, .ribbon .rb-btn:active .kicon, .ribbon .rb-btn.on .kicon,
+.ribbon .rb-split:hover .kicon, .ribbon .rb-split.open .kicon { filter: none; }
+
+/* Phase-2 buttons: clearly lighter than the grey ones, and no hover colour. */
+.rb-btn.later, .rb-split.later { opacity: .38; }
+.ribbon .rb-btn.later .kicon, .ribbon .rb-split.later .kicon { filter: grayscale(1); }
+.rb-btn.later:hover, .rb-split.later:hover { background: transparent; }

@@ -1,0 +1,23 @@
+# kPDF (KhervePDF-React)
+
+A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tauri 2 window, React 19 interface. It succeeds the Python KhervePDF, which stays in `../KhervePDF` as the reference for behaviour. Shown name: **kPDF**.
+
+## Commands
+- `npm run tauri dev` runs it; `npm run tauri build` packages it.
+- `npx tsc -b`, `npx vitest run`, `cd src-tauri && cargo test --test engine` must all pass before a commit.
+- In a browser on real PDFs: `cd src-tauri && cargo run --example bridge -- file.pdf`, then `npm run dev` and http://localhost:5184. No file dialogs there.
+- To try a build without touching the settings of the installed app, give it its own identifier: `npm run tauri build -- --debug --bundles app --config '{"identifier":"com.kerherve.kpdf-test","productName":"kPDF Test"}'`.
+
+## Shape
+- `src-tauri/src/engine/`: every PDF operation. MuPDF objects never leave one thread (`engine::run`). Undo is a snapshot of the file's bytes. Coordinates are points from the top left of the page as shown.
+- `src-tauri/src/commands.rs`: the `pdf` command, one `Op` per operation. An operation that changes the document returns the new `DocInfo`, whose `rev` tells the interface to draw again.
+- `src/app/`: state (`store.ts`), what each command does (`actions.ts`), files, view, print, speech, updates.
+- `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: compare, OCR, history, AI, digital signature, KherveRef.
+- `src/viewer/`: the pages and what the mouse does on them.
+- Tauri takes file drops, so HTML drag and drop does not work in the window: use pointer events.
+
+## Rules
+- Work on `dev`. The version is the number of commits, counted on from 96 so that the first is v97 and existing KhervePDF copies (v0.x) see it as newer. The hooks in `.githooks` keep it.
+- Commit subject: `v<N>: <type>: <what>`, under 70 characters; types feat, fix, refactor, style, docs, perf.
+- Files stay under about 1500 lines and start with the licence header.
+- No release or push without the owner's approval. A release must keep the asset names KhervePDF's updater looks for: `KhervePDF-Setup.exe`, `KhervePDF-macOS-arm64.dmg`, `KhervePDF-macOS-x86_64.dmg`.

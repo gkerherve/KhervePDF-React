@@ -1,0 +1,23 @@
+/* KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+   The status bar's Recent button and its menu, opening upwards (fixed:
+   the status bar clips what overflows it). */
+.sb-recent { position: relative; flex: none; }
+.sb-recent-btn { display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; margin-left: -6px; border: none; border-radius: 3px;
+  background: transparent; color: inherit; font: inherit; }
+.sb-recent-btn:hover, .sb-recent-btn.on { background: var(--hover-blue); }
+.sb-caret { font-size: 9px; opacity: .7; }
+.sb-recent-menu { position: fixed; left: 4px; bottom: 30px; z-index: 950; width: 440px; max-height: 60vh; overflow-y: auto; padding: 4px 0;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--base); box-shadow: 0 -4px 18px rgba(0, 0, 0, .18); color: var(--text); }
+.sb-recent-title { padding: 6px 12px 4px; font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
+.sb-recent-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 12px; border: none; background: transparent;
+  color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.sb-recent-menu button:hover { background: var(--hover-blue); }
+.sb-recent-menu button.missing { color: var(--placeholder); cursor: default; }
+.sb-recent-menu button.missing:hover { background: transparent; }
+.sb-recent-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.sb-recent-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sb-recent-text small { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.sb-recent-date { flex: none; color: var(--text-muted); font-size: 11.5px; }
+.sb-recent-none { padding: 6px 12px 8px; color: var(--text-muted); font-size: 12.5px; }
+.sb-recent-sep { height: 1px; margin: 4px 0; background: var(--border); }
+.sb-recent-menu .sb-recent-clear { color: var(--text-muted); }

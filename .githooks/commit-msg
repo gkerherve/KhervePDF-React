@@ -1,0 +1,35 @@
+#!/bin/sh
+# KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+# The subject must start "v<N>: <type>: " — N the number of this commit
+# (`git rev-list --count HEAD` + 1; HEAD's own number for --amend), type
+# one of feat fix refactor style docs perf. A wrong number is refused, except
+# while a rebase replays commits (their old numbers have moved): then the
+# number is corrected in place so the rebase can go on.
+HOOKS=$(cd "$(dirname "$0")" && pwd)
+. "$HOOKS/version.sh"
+N=$(kpdf_next_version)
+MSG="$1"
+SUBJECT=$(grep -v '^#' "$MSG" | sed '/^[[:space:]]*$/d' | head -n 1)
+TYPES='feat|fix|refactor|style|docs|perf'
+
+if kpdf_in_rebase || kpdf_is_amend; then
+  if printf '%s\n' "$SUBJECT" | grep -Eq '^v[0-9]+: '; then
+    # Renumber the first line that holds the subject.
+    awk -v n="$N" 'done || /^#/ || /^[[:space:]]*$/ { print; next }
+      { sub(/^v[0-9]+: /, "v" n ": "); print; done = 1 }' "$MSG" > "$MSG.kpdf" && mv "$MSG.kpdf" "$MSG"
+    SUBJECT=$(grep -v '^#' "$MSG" | sed '/^[[:space:]]*$/d' | head -n 1)
+  fi
+fi
+
+case "$SUBJECT" in
+  "v$N: "*) ;;
+  *)
+    echo "commit-msg: the subject must start with \"v$N: \" (this is commit $N)." >&2
+    echo "  got: $SUBJECT" >&2
+    exit 1 ;;
+esac
+if ! printf '%s\n' "$SUBJECT" | grep -Eq "^v$N: ($TYPES): "; then
+  echo "commit-msg: after \"v$N: \" comes the type — one of: feat: fix: refactor: style: docs: perf:" >&2
+  echo "  got: $SUBJECT" >&2
+  exit 1
+fi

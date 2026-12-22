@@ -1,0 +1,12 @@
+#!/bin/sh
+# KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+# Sets package.json (and package-lock.json) "version" to "<N>.0.0", N being
+# the number of the commit being made, and stages them — so every commit
+# carries the right version without anyone remembering. Also right for
+# `--amend` (HEAD's number), merges and commits made during a rebase.
+HOOKS=$(cd "$(dirname "$0")" && pwd)
+. "$HOOKS/version.sh"
+N=$(kpdf_next_version)
+cd "$(git rev-parse --show-toplevel)" || exit 1
+node "$HOOKS/set-version.mjs" "$N" || exit 1
+git add package.json package-lock.json

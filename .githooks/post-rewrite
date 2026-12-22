@@ -1,0 +1,52 @@
+#!/bin/sh
+# KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+# After a rebase: the commits git replayed (which skip pre-commit and
+# commit-msg) now sit at new positions, so their "v<N>: " and package.json
+# version may be stale. Rewrite them with the right numbers — same trees
+# otherwise, same authors and dates — and move the branch to the result.
+# (Plumbing, since a second rebase cannot start inside this hook.)
+[ "$1" = rebase ] || exit 0
+HOOKS=$(cd "$(dirname "$0")" && pwd)
+. "$HOOKS/version.sh"
+
+first=$(head -n 1 | cut -d ' ' -f 2)
+[ -n "$first" ] || exit 0
+base=$(git rev-parse -q --verify "$first^") || exit 0
+
+stale=
+for c in $(git rev-list --reverse "$base..HEAD"); do
+  n=$(kpdf_number "$(git rev-list --count "$c")")
+  case "$(git log -1 --format=%s "$c")" in "v$n: "*) ;; *) stale=1 ;; esac
+  [ "$(git show "$c:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')" = "$n.0.0" ] || stale=1
+done
+[ -n "$stale" ] || exit 0
+if [ -n "$(git rev-list --merges "$base..HEAD")" ]; then
+  echo "post-rewrite: the rebased commits carry stale version numbers; they hold merges, so renumber them by hand." >&2
+  exit 0
+fi
+
+echo "post-rewrite: renumbering the rebased commits (v<N> and package.json)…" >&2
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+parent=$base
+for c in $(git rev-list --reverse "$base..HEAD"); do
+  n=$(kpdf_number $(( $(git rev-list --count "$parent") + 1 )))
+  rm -f "$tmp"/package*.json
+  for f in package.json package-lock.json; do
+    git show "$c:$f" > "$tmp/$f" 2>/dev/null || rm -f "$tmp/$f"
+  done
+  node "$HOOKS/set-version.mjs" "$n" "$tmp" || exit 1
+  GIT_INDEX_FILE="$tmp/index" git read-tree "$c" || exit 1
+  for f in package.json package-lock.json; do
+    [ -f "$tmp/$f" ] || continue
+    blob=$(git hash-object -w "$tmp/$f")
+    GIT_INDEX_FILE="$tmp/index" git update-index --cacheinfo 100644 "$blob" "$f" || exit 1
+  done
+  tree=$(GIT_INDEX_FILE="$tmp/index" git write-tree) || exit 1
+  git log -1 --format=%B "$c" | awk -v n="$n" 'done { print; next } { sub(/^v[0-9]+: /, "v" n ": "); print; done = 1 }' > "$tmp/msg"
+  parent=$(
+    GIT_AUTHOR_NAME=$(git log -1 --format=%an "$c") GIT_AUTHOR_EMAIL=$(git log -1 --format=%ae "$c") \
+    GIT_AUTHOR_DATE=$(git log -1 --format=%aI "$c") \
+    git commit-tree "$tree" -p "$parent" -F "$tmp/msg") || exit 1
+done
+git reset -q --keep "$parent" || echo "post-rewrite: could not move to the renumbered commits ($parent); run: git reset --keep $parent" >&2

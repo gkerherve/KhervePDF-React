@@ -1,0 +1,118 @@
+/* KhervePDF-React — GPL-3.0-or-later. See LICENSE. Menus, dialogs, status bar and toast are kBook's (its App.css). */
+
+.window { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--surface); }
+
+/* ----- popup menus (QMenu) ----- */
+
+.qmenu {
+  position: fixed;
+  z-index: 100;
+  min-width: 120px;
+  padding: 2px 0;
+  border: 1px solid var(--border);
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  user-select: none;
+}
+
+.qmenu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 3px 24px 3px 6px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.qmenu-item:hover,
+.qmenu-item.open { background: var(--menu-sel); }
+
+.qmenu-item.disabled { color: var(--placeholder); }
+.qmenu-item.disabled:hover { background: transparent; }
+
+.qmenu-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(var(--menu-icon) + 4px);
+  min-height: 18px;
+  padding: 1px 0;
+  border-radius: 3px;
+}
+
+.qmenu-icon.on { background: var(--pressed-blue); }
+
+.qmenu-text { flex: 1 1 auto; }
+
+.qmenu-detail {
+  padding-left: 24px;
+  color: var(--text-muted);
+}
+
+.qmenu-arrow {
+  position: absolute;
+  right: 8px;
+  display: flex;
+}
+
+.qmenu-item { position: relative; }
+
+.qmenu-sep {
+  height: 1px;
+  margin: 3px 8px;
+  background: var(--border);
+}
+/* ----- dialogs (QDialog) ----- */
+
+.dlg-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  /* Transparent: a Qt modal dialog blocks its parent without dimming it. */
+  background: transparent;
+}
+.dlg {
+  background: var(--panel-bg, #f0f0f0); color: var(--text, #000);
+  border: 1px solid #a0a0a0; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  font: 9pt "Segoe UI", system-ui, sans-serif;
+  min-width: 360px; max-width: 90vw; max-height: 90vh;
+  display: flex; flex-direction: column;
+}
+.dlg-title { padding: 6px 10px; border-bottom: 1px solid #d0d0d0; font-weight: 600; }
+.dlg-body { padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.dlg-buttons { padding: 8px 10px; display: flex; justify-content: flex-end; gap: 6px; }
+.dlg-buttons button { min-width: 75px; }
+.dlg { font-size: 13px; }
+.dlg-message { padding: 10px 12px 4px; line-height: 1.45; max-width: 560px; }
+.dlg-message pre { margin: 6px 0 0; font: 12px var(--mono); white-space: pre-wrap; }
+.dlg-field { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 2px; }
+.dlg-field input { padding: 4px 6px; border: 1px solid var(--border); border-radius: 3px; background: var(--base); color: var(--text); font: inherit; }
+.dlg-buttons button {
+  height: 26px; padding: 0 12px; border: 1px solid var(--border); border-radius: 3px;
+  background: var(--base); color: var(--text); font-size: 13px;
+}
+.dlg-buttons button:hover { background: var(--hover-blue); }
+.dlg-buttons button.primary { border-color: var(--word-blue); background: var(--word-blue); color: #fff; }
+.dlg-buttons button.danger { border-color: #b3261e; color: #b3261e; }
+/* ----- status bar ----- */
+
+.statusbar {
+  display: flex; flex: none; align-items: center; gap: 14px; height: 26px; padding: 0 10px;
+  border-top: 1px solid var(--border); background: var(--chrome); color: var(--status-text);
+  font-size: 12px; white-space: nowrap; user-select: none; overflow: hidden;
+}
+.sb-path { flex: 1 1 0; min-width: 40px; overflow: hidden; text-overflow: ellipsis; }
+/* The Light / Dark switch (ThemeSwitch.tsx), kTeX's size. */
+.sb-switch { display: flex; flex: none; width: 40px; height: 20px; padding: 0; border: none; background: transparent; cursor: pointer; }
+.sb-switch:focus-visible { outline: 2px solid var(--kpdf-accent-hi); outline-offset: 1px; border-radius: 10px; }
+
+/* ----- toast ----- */
+
+.toast {
+  position: fixed; left: 50%; bottom: 44px; z-index: 900; transform: translateX(-50%);
+  max-width: 70vw; padding: 7px 14px; border-radius: 4px;
+  background: rgba(40, 40, 40, 0.92); color: #fff; font-size: 13px; pointer-events: none;
+}

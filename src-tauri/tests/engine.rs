@@ -1,0 +1,278 @@
+// KhervePDF-React — kPDF, a PDF viewer and editor (Rust + React).
+// Copyright (C) 2026 Gwilherm Kerherve. GPL-3.0-or-later: see LICENSE.
+
+//! The engine on real documents: each change is checked in the file it
+//! leaves behind, reopened.
+
+use khervepdf_lib::engine::annots::{NewAnnot, Patch, Style};
+use khervepdf_lib::engine::edit::Restyle;
+use khervepdf_lib::engine::pages::Mark;
+use khervepdf_lib::engine::{Engine, Meta, OutlineItem, SaveOptions};
+use std::path::PathBuf;
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn engine() -> Engine {
+    let mut g = Engine::default();
+    g.fonts = root().join("resources/fonts");
+    g
+}
+
+fn open(g: &mut Engine, name: &str) -> u32 {
+    g.open(root().join("tests/files").join(name).to_str().unwrap(), "").unwrap().id
+}
+
+fn tmp(name: &str) -> String {
+    let dir = std::env::temp_dir().join(format!("kpdf-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name).to_str().unwrap().into()
+}
+
+/// Saves, reopens and returns the copy's id.
+fn again(g: &mut Engine, id: u32, name: &str) -> u32 {
+    let p = tmp(name);
+    g.doc(id).unwrap().save(&p, &SaveOptions::default()).unwrap();
+    g.open(&p, "").unwrap().id
+}
+
+#[test]
+fn opens_renders_and_reads() {
+    let mut g = engine();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let info = g.info(id).unwrap();
+    assert!(!info.dirty && !info.pages.is_empty());
+    let d = g.doc(id).unwrap();
+    let (w, h, px) = d.render(0, 1.0).unwrap();
+    assert_eq!(px.len(), (w * h * 4) as usize);
+    assert!(px.chunks(4).any(|p| p[0] < 80), "the page has ink");
+    let lines = d.text(0).unwrap();
+    assert!(lines.len() > 10);
+    assert!(lines.iter().all(|l| l.xs.len() == l.text.chars().count() + 1));
+    let word = lines.iter().flat_map(|l| l.text.split(' ')).find(|w| w.len() > 6 && w.chars().all(char::is_alphabetic)).unwrap().to_string();
+    assert!(!d.search(0, &word).unwrap().is_empty());
+}
+
+#[test]
+fn annotations_survive_a_save_and_undo() {
+    let mut g = engine();
+    let id = open(&mut g, "13-invoice.pdf");
+    let s = Style { color: [1.0, 0.0, 0.0], width: 2.0, opacity: 0.8, ..Default::default() };
+    let all = [
+        NewAnnot::Highlight { rects: vec![[100.0, 100.0, 200.0, 112.0]] },
+        NewAnnot::Underline { rects: vec![[100.0, 120.0, 200.0, 132.0]] },
+        NewAnnot::Strikeout { rects: vec![[100.0, 140.0, 200.0, 152.0]] },
+        NewAnnot::Ink { strokes: vec![vec![[50.0, 50.0], [80.0, 90.0], [120.0, 60.0]]] },
+        NewAnnot::Line { from: [50.0, 300.0], to: [150.0, 350.0] },
+        NewAnnot::Arrow { from: [50.0, 320.0], to: [150.0, 370.0] },
+        NewAnnot::Rect { rect: [200.0, 300.0, 300.0, 380.0] },
+        NewAnnot::Ellipse { rect: [310.0, 300.0, 400.0, 380.0] },
+        NewAnnot::Text { rect: [200.0, 400.0, 400.0, 430.0], text: "Hello".into() },
+        NewAnnot::Note { at: [30.0, 30.0], text: "A note".into() },
+        NewAnnot::Stamp { rect: [300.0, 500.0, 450.0, 550.0], name: "Approved".into() },
+    ];
+    let had = g.doc(id).unwrap().annots(0).unwrap().len();
+    for a in &all {
+        g.doc(id).unwrap().change("Annotate", |d| d.add_annot(0, a, &s)).unwrap();
+    }
+    let copy = again(&mut g, id, "annots.pdf");
+    let got = g.doc(copy).unwrap().annots(0).unwrap();
+    assert_eq!(got.len(), had + all.len());
+    let r = got.iter().find(|a| a.kind == "rect").unwrap();
+    assert_eq!(r.color, Some([1.0, 0.0, 0.0]));
+
+    // Each kind moves by what it is asked to.
+    for a in got.iter().filter(|a| a.kind != "note") {
+        let to = [a.rect[0] + 20.0, a.rect[1] + 30.0, a.rect[2] + 20.0, a.rect[3] + 30.0];
+        let d = g.doc(copy).unwrap();
+        d.change("Move", |d| d.patch_annot(0, a.id, &Patch { rect: Some(to), ..Default::default() })).unwrap();
+        let now = d.annots(0).unwrap().into_iter().find(|b| b.id == a.id).unwrap();
+        assert!((now.rect[0] - to[0]).abs() < 2.5 && (now.rect[1] - to[1]).abs() < 2.5, "{}: {:?} -> {:?}, not {to:?}", a.kind, a.rect, now.rect);
+    }
+
+    for _ in 0..all.len() {
+        g.undo(id, true).unwrap();
+    }
+    assert_eq!(g.doc(id).unwrap().annots(0).unwrap().len(), had);
+    g.undo(id, false).unwrap();
+    assert_eq!(g.doc(id).unwrap().annots(0).unwrap().len(), had + 1);
+}
+
+#[test]
+fn editing_a_word_leaves_the_other_lines_alone() {
+    let mut g = engine();
+    let fonts = g.fonts.clone();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let d = g.doc(id).unwrap();
+    // A paragraph of several lines.
+    let lines = d.text(0).unwrap();
+    let mut best = None;
+    for l in &lines {
+        let b = d.text_block_at(0, l.rect[0] + 5.0, (l.rect[1] + l.rect[3]) / 2.0).unwrap();
+        if let Some(b) = b {
+            if b.lines.len() >= 4 {
+                best = Some(b);
+                break;
+            }
+        }
+    }
+    let b = best.expect("a paragraph");
+    let mut new = b.lines.clone();
+    let words: Vec<&str> = b.lines[1].split(' ').collect();
+    let k = words.iter().rposition(|w| w.len() > 5).unwrap();
+    let gone = words[k].to_string();
+    new[1] = words.iter().enumerate().map(|(i, w)| if i == k { "Zebra" } else { *w }).collect::<Vec<_>>().join(" ");
+    d.change("Edit", |d| d.replace_block(0, b.block, &new.join("\n"), &Restyle::default(), &fonts)).unwrap();
+    let copy = again(&mut g, id, "edit.pdf");
+    let after: Vec<String> = g.doc(copy).unwrap().text(0).unwrap().into_iter().map(|l| l.text.trim().to_string()).collect();
+    let all = after.join("\n");
+    assert!(all.contains("Zebra"), "the new word is there:\n{all}");
+    for (i, l) in b.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
+        assert!(after.iter().any(|a| a == l.trim()), "line {i} changed: {l}\n{all}");
+    }
+    let before = lines.iter().filter(|l| l.text.contains(&gone)).count();
+    assert!(after.iter().filter(|l| l.contains(&gone)).count() < before, "{gone} is still there");
+}
+
+#[test]
+fn a_longer_text_wraps_inside_its_paragraph() {
+    let mut g = engine();
+    let fonts = g.fonts.clone();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let d = g.doc(id).unwrap();
+    let l = d.text(0).unwrap();
+    let b = l.iter().filter_map(|l| d.text_block_at(0, l.rect[0] + 5.0, (l.rect[1] + l.rect[3]) / 2.0).unwrap()).find(|b| b.lines.len() >= 4).unwrap();
+    let mut new = b.lines.clone();
+    new[0] = format!("{} and a good many more words than this line can hold", new[0]);
+    d.change("Edit", |d| d.replace_block(0, b.block, &new.join("\n"), &Restyle::default(), &fonts)).unwrap();
+    for l in d.text(0).unwrap().iter().filter(|l| l.rect[1] > b.rect[1] - 1.0 && l.rect[3] < b.rect[3] + b.pitch + 2.0) {
+        assert!(l.rect[2] <= b.rect[2] + 3.0, "{} runs out of its paragraph", l.text);
+    }
+    assert!(d.plain_text(0).unwrap().replace(['\n', ' '], "").contains("goodmanymorewordsthanthislinecanhold"));
+}
+
+#[test]
+fn redaction_removes_the_text() {
+    let mut g = engine();
+    let id = open(&mut g, "13-invoice.pdf");
+    let d = g.doc(id).unwrap();
+    let l = d.text(0).unwrap().into_iter().find(|l| l.text.trim().len() > 6).unwrap();
+    d.change("Mark", |d| d.add_annot(0, &NewAnnot::Redact { rects: vec![l.rect] }, &Style::default())).unwrap();
+    assert!(d.plain_text(0).unwrap().contains(l.text.trim()), "a mark alone removes nothing");
+    assert_eq!(d.change("Apply", |d| d.apply_redactions()).unwrap(), 1);
+    let copy = again(&mut g, id, "redact.pdf");
+    let lines = g.doc(copy).unwrap().text(0).unwrap();
+    assert!(!lines.iter().any(|x| (x.rect[1] - l.rect[1]).abs() < 1.0 && x.text.contains(l.text.trim())));
+}
+
+#[test]
+fn pages_and_passwords() {
+    let mut g = engine();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let n = g.info(id).unwrap().pages.len();
+    let inv = root().join("tests/files/13-invoice.pdf");
+    let d = g.doc(id).unwrap();
+    let added = d.change("Insert", |d| d.insert_file(inv.to_str().unwrap(), 0)).unwrap();
+    assert_eq!(d.count().unwrap(), n + added);
+    d.change("Blank", |d| d.insert_blank(1)).unwrap();
+    assert!(d.plain_text(1).unwrap().trim().is_empty());
+    let first = d.plain_text(0).unwrap();
+    d.change("Move", |d| d.move_page(0, 1)).unwrap();
+    assert_eq!(d.plain_text(1).unwrap(), first);
+    d.change("Delete", |d| d.delete_pages(vec![0])).unwrap();
+    assert_eq!(d.plain_text(0).unwrap(), first);
+    let (w, h, _) = d.render(0, 1.0).unwrap();
+    d.change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
+    let (w2, h2, _) = d.render(0, 1.0).unwrap();
+    assert_eq!((w, h), (h2, w2));
+    // Text drawn on a turned page stands upright where it was asked for.
+    let fonts = root().join("resources/fonts");
+    d.change("Number", |d| d.mark_pages(&Mark { text: "Page {n} of {N}".into(), ..Default::default() }, &fonts)).unwrap();
+    let line = d.text(0).unwrap().into_iter().find(|l| l.text.starts_with("Page 1 of")).expect("the page number");
+    assert!(line.rect[1] > h2 as f32 - 50.0 && line.rect[2] - line.rect[0] > line.rect[3] - line.rect[1], "{:?}", line.rect);
+    d.change("Crop", |d| d.crop(&[0], [50.0, 50.0, 350.0, 250.0])).unwrap();
+    let (w3, h3, _) = d.render(0, 1.0).unwrap();
+    assert!((w3 as i32 - 300).abs() <= 1 && (h3 as i32 - 200).abs() <= 1, "{w3} x {h3}");
+    assert!(d.change("All", |d| { let n = d.count()?; d.delete_pages((0..n).collect()) }).is_err());
+
+    let p = tmp("locked.pdf");
+    d.save(&p, &SaveOptions { password: Some("secret".into()), ..Default::default() }).unwrap();
+    assert_eq!(g.open(&p, "").unwrap_err(), "PASSWORD");
+    let locked = g.open(&p, "secret").unwrap().id;
+    // A change and an undo on a locked document keep its password.
+    let d = g.doc(locked).unwrap();
+    d.change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
+    d.save(&p, &SaveOptions::default()).unwrap();
+    g.undo(locked, true).unwrap();
+    assert_eq!(g.open(&p, "").unwrap_err(), "PASSWORD");
+    let d = g.doc(locked).unwrap();
+    d.save(&p, &SaveOptions { password: Some(String::new()), ..Default::default() }).unwrap();
+    assert!(g.open(&p, "").is_ok());
+}
+
+#[test]
+fn properties_bookmarks_and_pictures() {
+    let mut g = engine();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let png = root().join("icons/128x128.png");
+    let bytes = std::fs::read(&png).unwrap();
+    let d = g.doc(id).unwrap();
+    d.change("Meta", |d| d.set_meta(&Meta { title: "Été".into(), author: "Me".into(), ..Default::default() })).unwrap();
+    d.change("Outline", |d| d.set_outline(&[OutlineItem { title: "One".into(), page: Some(0), children: vec![OutlineItem { title: "Two".into(), page: Some(0), ..Default::default() }], ..Default::default() }])).unwrap();
+    let had = d.pictures(0).unwrap().len();
+    d.change("Picture", |d| d.insert_image(0, &bytes, [100.0, 100.0, 200.0, 200.0])).unwrap();
+    let copy = again(&mut g, id, "props.pdf");
+    let info = g.info(copy).unwrap();
+    assert_eq!((info.outline[0].title.as_str(), info.outline[0].children[0].title.as_str()), ("One", "Two"));
+    let d = g.doc(copy).unwrap();
+    assert_eq!(d.meta().unwrap().title, "Été");
+    let pics = d.pictures(0).unwrap();
+    assert_eq!(pics.len(), had + 1);
+    let pic = pics.iter().find(|p| (p.rect[0] - 100.0).abs() < 1.0 && (p.rect[3] - 200.0).abs() < 1.0).expect("where it was put").index;
+    d.change("Move", |d| d.move_picture(0, pic, [300.0, 300.0, 350.0, 350.0])).unwrap();
+    let pics = d.pictures(0).unwrap();
+    assert_eq!(pics.len(), had + 1);
+    let pic = pics.iter().find(|p| (p.rect[0] - 300.0).abs() < 1.0).unwrap().index;
+    d.change("Delete", |d| d.delete_picture(0, pic)).unwrap();
+    assert_eq!(d.pictures(0).unwrap().len(), had);
+    // A picture opens as a new PDF, still to be saved.
+    let pic = g.open(png.to_str().unwrap(), "").unwrap();
+    assert!(pic.dirty && pic.path.is_none() && pic.pages.len() == 1);
+}
+
+#[test]
+fn copied_pages_keep_what_is_on_them() {
+    let mut g = engine();
+    let id = open(&mut g, "form.pdf");
+    let d = g.doc(id).unwrap();
+    let name = |d: &khervepdf_lib::engine::Doc, n: usize| d.fields(n).unwrap().into_iter().find(|f| f.kind == "text").unwrap();
+    d.change("Note", |d| d.add_annot(0, &NewAnnot::Note { at: [300.0, 300.0], text: "keep me".into() }, &Style::default())).unwrap();
+    d.change("Duplicate", |d| d.duplicate_page(0)).unwrap();
+    assert_eq!(d.count().unwrap(), 2);
+    assert_eq!(d.annots(1).unwrap().iter().filter(|a| a.text == "keep me").count(), 1);
+    assert_eq!(d.fields(1).unwrap().len(), 3);
+    // The copy has its own answers.
+    let f = name(d, 1);
+    assert_ne!(f.name, name(d, 0).name);
+    d.change("Fill", |d| d.set_field(1, f.id, "Bea")).unwrap();
+    assert_eq!((name(d, 0).value.as_str(), name(d, 1).value.as_str()), ("Ann", "Bea"));
+
+    let out = tmp("extracted.pdf");
+    d.extract(vec![1], &out).unwrap();
+    let copy = g.open(&out, "").unwrap();
+    assert!(copy.has_form);
+    let d = g.doc(copy.id).unwrap();
+    assert_eq!(name(d, 0).value, "Bea");
+    assert_eq!(d.annots(0).unwrap().len(), 1);
+    let f = d.fields(0).unwrap().into_iter().find(|f| f.kind == "combo").unwrap();
+    d.change("Fill", |d| d.set_field(0, f.id, "green")).unwrap();
+
+    // And into a document that had no form.
+    let art = open(&mut g, "07-academic-article.pdf");
+    let d = g.doc(art).unwrap();
+    d.change("Insert", |d| d.insert_file(&out, 1)).unwrap();
+    let art = again(&mut g, art, "merged.pdf");
+    let d = g.doc(art).unwrap();
+    assert_eq!((name(d, 1).value.as_str(), d.annots(1).unwrap().len()), ("Bea", 1));
+}

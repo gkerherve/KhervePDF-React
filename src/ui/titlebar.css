@@ -1,0 +1,40 @@
+/* KhervePDF-React — GPL-3.0-or-later. See LICENSE.
+   The title bar (TitleBar.tsx): Word's on a Mac, kTeX's colours. The macOS
+   window buttons sit over its left end, so the tools start after them. */
+.titlebar {
+  flex: none; height: 36px; display: grid; align-items: center;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  background: var(--kpdf-bar); color: #fff; user-select: none; -webkit-user-select: none;
+  font: 12px/1 -apple-system, "Segoe UI", system-ui, sans-serif; cursor: default;
+  /* White icons on the blue bar. */
+  --icon-ink: #ffffff; --icon-blue: #ffffff; --icon-paper: var(--kpdf-bar); --icon-tint: rgba(255, 255, 255, .18);
+}
+.tb-left { display: flex; align-items: center; gap: 2px; padding-left: 84px; min-width: 0; height: 100%; }
+.tb-windows .tb-left { padding-left: 8px; }
+.tb-app { width: 22px; height: 18px; margin-right: 8px; border-radius: 4px; background: #5c6770; color: #fff;
+  font-weight: 700; font-size: 10.5px; display: grid; place-items: center; }
+.tb-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 46vw; min-width: 0; padding: 0 8px; text-align: center; opacity: .96; height: 100%; line-height: 36px; }
+.tb-right { height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding-right: 8px; min-width: 0; }
+.tb-windows .tb-right { padding-right: 0; }
+.tb-btn { width: 30px; height: 26px; border: none; border-radius: 5px; background: transparent; color: #fff;
+  display: grid; place-items: center; cursor: default; padding: 0; }
+.tb-btn:hover { background: rgba(255, 255, 255, .18); }
+.tb-btn:active { background: rgba(255, 255, 255, .28); }
+.tb-sep { width: 1px; height: 16px; margin: 0 5px; background: rgba(255, 255, 255, .35); }
+
+/* The tool search, on the blue bar as Word's "Search". */
+.titlebar .rb-search { margin: 0 6px 0 0; }
+.titlebar .rb-search-glass { color: rgba(255, 255, 255, .85); }
+.titlebar .rb-search input { width: 220px; height: 24px; color: #fff; background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .45); border-radius: 6px; }
+.titlebar .rb-search input::placeholder { color: rgba(255, 255, 255, .85); }
+.titlebar .rb-search input:focus { width: 300px; background: #fff; color: #1f2328; border-color: #fff; }
+.titlebar .rb-search input:focus + .rb-search-list, .titlebar .rb-search:focus-within .rb-search-glass { color: #666; }
+.titlebar .rb-search-list { top: 30px; right: 0; color: #1f2328; font-size: 12px; text-align: left; }
+
+/* Windows: minimise, maximise, close, flush with the window's corner. */
+.tb-win { display: flex; height: 100%; margin-left: 6px; }
+.tb-win button { width: 46px; height: 100%; border: none; background: transparent; color: #fff; display: grid; place-items: center; padding: 0; }
+.tb-win button:hover { background: rgba(255, 255, 255, .16); }
+.tb-win .tb-close:hover { background: #c42b1c; }
