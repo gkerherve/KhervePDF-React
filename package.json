@@ -1,7 +1,7 @@
 {
   "name": "khervepdf",
   "private": true,
-  "version": "109.0.0",
+  "version": "110.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -15,6 +15,7 @@
       {
         "label": "main",
         "title": "kPDF",
+        "backgroundThrottling": "disabled",
         "width": 1320,
         "height": 900,
         "minWidth": 640,

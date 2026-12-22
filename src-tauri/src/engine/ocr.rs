@@ -122,7 +122,8 @@ fn apart(png: &[u8], quick: bool) -> Res<Vec<Seen>> {
     });
     let out = rx.recv_timeout(std::time::Duration::from_secs(15));
     let _ = child.kill();
-    let _ = child.wait();
+    // One stuck in the system may never end: it is not waited for here.
+    std::thread::spawn(move || child.wait());
     serde_json::from_str(&out.map_err(|_| "The Mac's text reader does not answer.")?).map_err(|_| "The Mac's text reader could not read this page.".into())
 }
 
