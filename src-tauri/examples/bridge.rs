@@ -6,7 +6,7 @@
 //! listens on 127.0.0.1 and wants a header that another web site cannot
 //! send. It is never part of the app.
 
-use khervepdf_lib::{commands, engine};
+use khervepdf_lib::{commands, engine, oldapp};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 
@@ -39,6 +39,7 @@ fn answer(mut s: TcpStream) -> std::io::Result<()> {
             "pdf_render" => commands::render_bytes(arg["doc"].as_u64().unwrap_or(0) as u32, arg["page"].as_u64().unwrap_or(0) as usize, arg["scale"].as_f64().unwrap_or(1.0) as f32),
             "launch_files" => Ok(text(serde_json::json!(commands::launch_files()))),
             "file_info" => Ok(text(serde_json::json!(commands::file_info(arg["path"].as_str().unwrap_or("").into())))),
+            "old_recent" => Ok(text(serde_json::json!(oldapp::old_recent()))),
             other => Err(format!("no {other} here")),
         }
     };

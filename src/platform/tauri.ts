@@ -89,6 +89,8 @@ export async function fileInfo(path: string): Promise<{ exists: boolean, modifie
   return isTauri || bridge ? invoke('file_info', { path }) : { exists: false, modified: null }
 }
 export const launchFiles = (): Promise<string[]> => (isTauri || bridge ? invoke<string[]>('launch_files').catch(() => []) : Promise.resolve([]))
+// The recent files of the Python KhervePDF, which kPDF takes over from.
+export const oldRecent = (): Promise<string[]> => (isTauri || bridge ? invoke<string[]>('old_recent').catch(() => []) : Promise.resolve([]))
 export const printWindow = (): Promise<void> => (isTauri ? invoke('print_window') : Promise.resolve(window.print()))
 
 export async function openUrl(url: string): Promise<void> {

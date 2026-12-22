@@ -2194,12 +2194,14 @@ version = "0.1.0"
 dependencies = [
  "mupdf",
  "objc2",
+ "plist",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
+ "winreg",
 ]
 
 [[package]]

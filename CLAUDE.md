@@ -12,6 +12,7 @@ A PDF viewer and editor: Rust engine (MuPDF, through the `mupdf` crate) in a Tau
 ## Shape
 - `src-tauri/src/engine/`: every PDF operation. MuPDF objects never leave one thread (`engine::run`). Undo is a snapshot of the file's bytes. Coordinates are points from the top left of the page as shown.
 - `src-tauri/src/commands.rs`: the `pdf` command, one `Op` per operation. An operation that changes the document returns the new `DocInfo`, whose `rev` tells the interface to draw again.
+- `src-tauri/src/oldapp.rs`: the recent files of the Python app, brought over once; its settings are only read.
 - `src/app/`: state (`store.ts`), what each command does (`actions.ts`), files, view, print, speech, updates.
 - `src/ui/ribbonModel.ts`: every command, tab, shortcut and stamp. A command marked `later` shows greyed: compare, OCR, history, AI, digital signature, KherveRef.
 - `src/viewer/`: the pages and what the mouse does on them.

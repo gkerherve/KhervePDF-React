@@ -4,8 +4,8 @@
 // The recent PDFs, as the start page, the status bar's Recent button
 // and Home ▸ Open ▾ show them: one list, kept in the settings (newest
 // first), each with its name, folder, date and whether it is still there.
-import { baseName, dirName, fileInfo } from '../platform/tauri.ts'
-import { getState } from './store.ts'
+import { baseName, dirName, fileInfo, oldRecent } from '../platform/tauri.ts'
+import { getState, setSettings } from './store.ts'
 
 export interface RecentEntry {
   path: string
@@ -13,6 +13,17 @@ export interface RecentEntry {
   folder: string
   modified: number | null
   exists: boolean
+}
+
+// kPDF's own files first, then KhervePDF's.
+export const mergeRecent = (own: string[], old: string[]) => [...new Set([...own, ...old])].slice(0, 20)
+
+// The first start after KhervePDF: its recent files become kPDF's. Once
+// only, so that clearing the list keeps it clear.
+export async function takeOldRecent(): Promise<void> {
+  if (getState().settings.tookOldRecent) return
+  const old = await oldRecent()
+  setSettings({ recent: mergeRecent(getState().settings.recent, old), tookOldRecent: true })
 }
 
 export async function recentEntries(paths: string[] = getState().settings.recent): Promise<RecentEntry[]> {

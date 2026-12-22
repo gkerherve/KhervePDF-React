@@ -31,6 +31,8 @@ export interface Tab {
 export interface Settings {
   theme: 'light' | 'dark'
   recent: string[]
+  // KhervePDF's recent files were brought over (once).
+  tookOldRecent?: boolean
   ribbon: RibbonMode
   side: Side
   night: 'off' | 'invert' | 'dark' | 'sepia'

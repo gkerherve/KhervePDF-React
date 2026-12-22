@@ -9,6 +9,7 @@ import './viewer/viewer.css'
 import App from './App.tsx'
 import { mayQuit, openFile } from './app/file.ts'
 import { currentTab, getState, tabName, useStore } from './app/store.ts'
+import { takeOldRecent } from './app/recent.ts'
 import { checkUpdate } from './app/update.ts'
 import { isTauri, launchFiles, setWindowTitle } from './platform/tauri.ts'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
@@ -26,6 +27,8 @@ function Title() {
 createRoot(document.getElementById('root')!).render(<StrictMode><ErrorBoundary><Title /><App /></ErrorBoundary></StrictMode>)
 
 async function openAsked() { for (const f of await launchFiles()) await openFile(f) }
+
+void takeOldRecent()
 
 if (isTauri) {
   void (async () => {

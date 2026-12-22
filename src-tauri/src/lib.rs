@@ -6,6 +6,7 @@
 
 pub mod commands;
 pub mod engine;
+pub mod oldapp;
 mod windowdrag;
 
 use tauri::Manager;
@@ -30,6 +31,7 @@ pub fn run() {
             commands::pdf_render,
             commands::launch_files,
             commands::file_info,
+            oldapp::old_recent,
             commands::write_text,
             commands::print_window,
             windowdrag::start_window_drag,
