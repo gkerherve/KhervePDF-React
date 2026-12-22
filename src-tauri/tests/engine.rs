@@ -24,8 +24,9 @@ fn open(g: &mut Engine, name: &str) -> u32 {
     g.open(root().join("tests/files").join(name).to_str().unwrap(), "").unwrap().id
 }
 
+/// A folder for each test: they run side by side.
 fn tmp(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("kpdf-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("kpdf-test-{}-{}", std::process::id(), std::thread::current().name().unwrap_or("")));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name).to_str().unwrap().into()
 }
@@ -129,7 +130,8 @@ fn editing_a_word_leaves_the_other_lines_alone() {
     let all = after.join("\n");
     assert!(all.contains("Zebra"), "the new word is there:\n{all}");
     for (i, l) in b.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
-        assert!(after.iter().any(|a| a == l.trim()), "line {i} changed: {l}\n{all}");
+        // MuPDF may give one line in two pieces.
+        assert!(all.replace('\n', " ").contains(l.trim()), "line {i} changed: {l}\n{all}");
     }
     let before = lines.iter().filter(|l| l.text.contains(&gone)).count();
     assert!(after.iter().filter(|l| l.contains(&gone)).count() < before, "{gone} is still there");
@@ -150,6 +152,25 @@ fn a_longer_text_wraps_inside_its_paragraph() {
         assert!(l.rect[2] <= b.rect[2] + 3.0, "{} runs out of its paragraph", l.text);
     }
     assert!(d.plain_text(0).unwrap().replace(['\n', ' '], "").contains("goodmanymorewordsthanthislinecanhold"));
+}
+
+#[test]
+fn a_wide_space_does_not_end_a_line() {
+    // "… within 3%.  The method is …": MuPDF sees two lines on one baseline.
+    let mut g = engine();
+    let fonts = g.fonts.clone();
+    let id = open(&mut g, "07-academic-article.pdf");
+    let d = g.doc(id).unwrap();
+    let b = d.text_block_at(0, 300.0, 248.0).unwrap().unwrap();
+    assert_eq!(b.lines.len(), 4, "{:?}", b.lines);
+    assert!(b.lines[2].contains("3%. The method"), "{:?}", b.lines);
+    // Written again as one long line, it wraps with no line over another.
+    let whole = b.lines.join(" ").replace("3%", "2%");
+    d.change("Edit", |d| d.replace_block(0, b.block, &whole, &Restyle::default(), &fonts)).unwrap();
+    let c = again(&mut g, id, "wide.pdf");
+    let after = g.doc(c).unwrap().text_block_at(0, 300.0, 248.0).unwrap().unwrap();
+    assert_eq!(after.lines.join(" "), whole);
+    assert!(after.lines.len() >= 4);
 }
 
 #[test]
@@ -539,7 +560,7 @@ fn signs_a_turned_page_in_another_alphabet() {
     let id = open(&mut g, "13-invoice.pdf");
     g.doc(id).unwrap().change("Rotate", |d| d.rotate_pages(&[0], 90)).unwrap();
     // A password on the file must not lock the signature away.
-    let locked = tmp("locked.pdf");
+    let locked = tmp("turned-locked.pdf");
     g.doc(id).unwrap().save(&locked, &SaveOptions { password: Some("abc".into()), ..Default::default() }).unwrap();
     let l = g.open(&locked, "abc").unwrap().id;
     let out = tmp("locked-signed.pdf");

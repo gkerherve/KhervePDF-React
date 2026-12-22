@@ -66,7 +66,7 @@ export function TextEditor({ start, k, onKeep, onCancel, onDelete, handle }: {
           <button type='button' className={bold ? 'on' : ''} title='Bold' aria-pressed={!!bold} onClick={() => setBold(!bold)}><b>B</b></button>
           <button type='button' className={italic ? 'on' : ''} title='Italic' aria-pressed={!!italic} onClick={() => setItalic(!italic)}><i>I</i></button>
         </>}
-        <input type='number' min={2} max={400} step='any' value={size} title='Size' aria-label='Size' onChange={e => { if (+e.target.value >= 2) setSize(+e.target.value) }} />
+        <input type='number' min={2} max={400} step='any' value={+size.toFixed(2)} title='Size' aria-label='Size' onChange={e => { if (+e.target.value >= 2) setSize(+e.target.value) }} />
         <input type='color' value={hex(color)} title='Colour' aria-label='Colour' onChange={e => setColor(unhex(e.target.value))} />
         {onDelete && <button type='button' title='Delete this text' onClick={onDelete}>Delete</button>}
         <button type='button' title='Leave it as it was (Esc)' onClick={onCancel}>Cancel</button>

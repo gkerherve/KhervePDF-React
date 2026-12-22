@@ -187,7 +187,7 @@ fn blocks(page: &PdfPage) -> Res<Vec<Blk>> {
     let tp = page.to_text_page(TextPageFlags::PRESERVE_WHITESPACE).map_err(e)?;
     let mut out = Vec::new();
     for (index, b) in tp.blocks().enumerate() {
-        let mut lines = Vec::new();
+        let mut lines: Vec<Ln> = Vec::new();
         for l in b.lines() {
             let mut chars = Vec::new();
             for c in l.chars() {
@@ -201,7 +201,24 @@ fn blocks(page: &PdfPage) -> Res<Vec<Blk>> {
                 chars.push(Ch { ch, rect: quad_rect(&q), y: c.origin().y, look: look_of(&c) });
             }
             if chars.iter().any(|c| !c.ch.is_whitespace()) {
-                lines.push(Ln { rect: rect4(l.bounds()), chars });
+                let rect = rect4(l.bounds());
+                // A wide space, as after a full stop, ends a line for MuPDF:
+                // what follows on the same baseline is still the same line.
+                if let Some(p) = lines.last_mut() {
+                    let (last, first) = (&p.chars[p.chars.len() - 1], &chars[0]);
+                    let size = last.look.size.max(first.look.size);
+                    let gap = rect[0] - p.rect[2];
+                    if (last.y - first.y).abs() < 0.5 && gap > -0.5 && gap < size * 1.5 {
+                        if gap > size * 0.12 && !last.ch.is_whitespace() && !first.ch.is_whitespace() {
+                            let space = Ch { ch: ' ', rect: [p.rect[2], last.rect[1], rect[0], last.rect[3]], y: last.y, look: last.look.clone() };
+                            p.chars.push(space);
+                        }
+                        p.chars.append(&mut chars);
+                        p.rect = [p.rect[0], p.rect[1].min(rect[1]), rect[2], p.rect[3].max(rect[3])];
+                        continue;
+                    }
+                }
+                lines.push(Ln { rect, chars });
             }
         }
         if !lines.is_empty() {
@@ -406,7 +423,8 @@ impl Doc {
                     runs.push(r);
                     at += 1;
                     y = match b.lines.get(at) {
-                        Some(l) if !grown => l.chars[0].y,
+                        // Never twice on one baseline.
+                        Some(l) if !grown && l.chars[0].y > y + step * 0.4 => l.chars[0].y,
                         _ => y + step,
                     };
                     match next {
